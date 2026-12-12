@@ -1,5 +1,9 @@
 
-#include "Core/Logger.h"
+// Engine Api
+#include "Engine.h"
+
+// funni
+namespace M = Engine::Math;
 
 namespace Game {
 
