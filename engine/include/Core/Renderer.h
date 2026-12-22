@@ -15,7 +15,7 @@ namespace Engine::Renderer {
     void Render();
     void FinishFrame();
     
-    void WaitForSync(); // VSync
+    // void WaitForSync(); // VSync
     
     void Shutdown();
 

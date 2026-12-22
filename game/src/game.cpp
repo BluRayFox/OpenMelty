@@ -1,3 +1,9 @@
+/*
+
+Test game - testing engine features and code examples.
+Not a real game.
+
+*/
 
 // Engine Api
 #include "Engine.h"

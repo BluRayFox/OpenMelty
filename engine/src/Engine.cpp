@@ -1,4 +1,6 @@
 
+#include "iostream"
+
 #include "Core/Logger.h"
 #include "Core/Renderer.h"
 
@@ -18,12 +20,15 @@ namespace Engine {
     /*\ CONFIG \*/
     struct {
         bool VSync = false;
-        int FramerateLimit = 60;
+        bool FramerateLimitEnabled = true;
+        int FramerateLimit = 30;
     } Config;
 
     void Init(){
         Render::Init();
         Log::Info("Engine Started.");
+
+         std::cout << "test";
 
         Running = true;
     };
@@ -40,7 +45,10 @@ namespace Engine {
         Render::FinishFrame();
 
         // Sleep
-        // std::this_thread::sleep_for(std::chrono::milliseconds(10)); // Vsync?
+       if (Config.FramerateLimitEnabled) {
+            auto delay = std::chrono::duration<float>(1.0f / Config.FramerateLimit);
+            std::this_thread::sleep_for(delay);
+       }
     };
 
     void Shutdown(){
