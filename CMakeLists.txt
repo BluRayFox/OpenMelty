@@ -43,19 +43,12 @@ if(PSP)
         pspdisplay
         pspge
         pspctrl
-        pspsdk
-        psputility
-        psprtc
-        pspuser
-        pspkernel
     )
-
     create_pbp_file(
         TARGET OpenMelty
         ICON_PATH NULL
         BACKGROUND_PATH NULL
         PREVIEW_PATH NULL
         TITLE "OpenMelty"
-        BUILD_PRX
     )
 endif()
