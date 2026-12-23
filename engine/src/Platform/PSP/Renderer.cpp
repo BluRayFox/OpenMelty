@@ -10,8 +10,11 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <malloc.h>
+#include <memory>
 #include <unordered_map>
-#include <vector>
 
 namespace {
     constexpr int ScreenWidth = 480;
@@ -35,7 +38,9 @@ namespace {
         std::uint32_t SourceHeight = 0;
         int TextureWidth = 0;
         int TextureHeight = 0;
-        std::vector<std::uint8_t> Pixels;
+        // sceGuTexImage requires the texture buffer to be 16-byte aligned.
+        // std::vector<uint8_t> does not guarantee that alignment.
+        std::unique_ptr<std::uint8_t, decltype(&std::free)> Pixels{nullptr, &std::free};
     };
 
     std::unordered_map<const Engine::Image*, CachedTexture> Textures;
@@ -58,7 +63,7 @@ namespace {
         if (cached.SourcePixels == image.GetPixels() &&
             cached.SourceWidth == image.GetWidth() &&
             cached.SourceHeight == image.GetHeight() &&
-            !cached.Pixels.empty()) {
+            cached.Pixels) {
             return cached;
         }
 
@@ -68,14 +73,18 @@ namespace {
         cached.SourceHeight = image.GetHeight();
         cached.TextureWidth = NextPowerOfTwo(static_cast<int>(image.GetWidth()));
         cached.TextureHeight = NextPowerOfTwo(static_cast<int>(image.GetHeight()));
-        cached.Pixels.assign(
-            static_cast<std::size_t>(cached.TextureWidth) * cached.TextureHeight * 4, 0);
+        const std::size_t textureBytes =
+            static_cast<std::size_t>(cached.TextureWidth) * cached.TextureHeight * 4;
+        auto* texturePixels = static_cast<std::uint8_t*>(memalign(16, textureBytes));
+        if (!texturePixels) return cached;
+        std::memset(texturePixels, 0, textureBytes);
+        cached.Pixels.reset(texturePixels);
 
         const std::uint8_t* source = image.GetPixels();
         const int width = static_cast<int>(image.GetWidth());
         const int height = static_cast<int>(image.GetHeight());
         for (int row = 0; row < height; ++row) {
-            std::uint8_t* destination = cached.Pixels.data() +
+            std::uint8_t* destination = cached.Pixels.get() +
                 static_cast<std::size_t>(row) * cached.TextureWidth * 4;
             const std::uint8_t* sourceRow = source +
                 static_cast<std::size_t>(row) * width * 4;
@@ -140,8 +149,10 @@ namespace {
         CachedTexture& texture = GetTexture(image);
 
         sceGuTexMode(GU_PSM_8888, 0, 0, 0);
+        if (!texture.Pixels) return;
+
         sceGuTexImage(0, texture.TextureWidth, texture.TextureHeight,
-                      texture.TextureWidth, texture.Pixels.data());
+                      texture.TextureWidth, texture.Pixels.get());
         sceGuTexFilter(GU_LINEAR, GU_LINEAR);
         sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
         sceGuEnable(GU_TEXTURE_2D);
