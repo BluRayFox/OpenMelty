@@ -56,8 +56,7 @@ namespace {
         return cached.Texture;
     }
 
-    void DrawRectangleCommand(const Engine::Renderer::Detail::DrawCommand& command,
-                       const Engine::Math::Vector2& offset) {
+    void DrawRectangleCommand(const Engine::Renderer::Detail::DrawCommand& command) {
         glDisable(GL_TEXTURE_2D);
         SetColor(command.Tint);
 
@@ -78,9 +77,9 @@ namespace {
         glPopMatrix();
     }
 
-    void DrawImageCommand(const Engine::Renderer::Detail::DrawCommand& command,
-                   const Engine::Math::Vector2& offset) {
+    void DrawImageCommand(const Engine::Renderer::Detail::DrawCommand& command) {
         const Engine::Image& image = *command.ImageData;
+        if (!image.IsLoaded()) return;
         glBindTexture(GL_TEXTURE_2D, GetTexture(image));
         glEnable(GL_TEXTURE_2D);
         SetColor(command.Tint);
@@ -169,9 +168,9 @@ void Engine::Renderer::Render() {
 
     for (std::uint32_t i = 0; i < count; ++i) {
         if (commands[i].Type == Detail::CommandType::Image)
-            DrawImageCommand(commands[i], commands[i].WorldOffset);
+            DrawImageCommand(commands[i]);
         else
-            DrawRectangleCommand(commands[i], commands[i].WorldOffset);
+            DrawRectangleCommand(commands[i]);
     }
 
     glDisable(GL_TEXTURE_2D);
