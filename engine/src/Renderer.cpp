@@ -36,6 +36,7 @@ namespace Engine::Renderer {
         command.Height = height;
         command.Rotation = rotation;
         command.Tint = tint;
+        command.WorldOffset = WorldOffset;
         Commands.push_back(command);
     }
 
@@ -51,6 +52,7 @@ namespace Engine::Renderer {
         command.Width = width;
         command.Height = height;
         command.Tint = color;
+        command.WorldOffset = WorldOffset;
         Commands.push_back(command);
     }
 
@@ -79,9 +81,6 @@ namespace Engine::Renderer {
             return ClearColor;
         }
 
-        Math::Vector2 GetWorldOffset() {
-            return WorldOffset;
-        }
     }
 
 }
