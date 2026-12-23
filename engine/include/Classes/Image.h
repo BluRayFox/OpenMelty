@@ -16,8 +16,8 @@ namespace Engine {
         Image(const Image&) = delete;
         Image& operator=(const Image&) = delete;
 
-        Image(Image&&) noexcept = default;
-        Image& operator=(Image&&) noexcept = default;
+        Image(Image&& other) noexcept;
+        Image& operator=(Image&& other) noexcept;
 
         bool Load(const std::string& path);
         void Unload() noexcept;
