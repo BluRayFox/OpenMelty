@@ -1,22 +1,17 @@
-
 /*
-
-Renderer - Rendering.
-
+    Renderer - Rendering.
 */
 
 #pragma once
 
 namespace Engine::Renderer {
+    // Returns false if the platform renderer could not be initialized.
+    bool Init();
 
-    void Init();
-    
     void BeginFrame();
     void Render();
     void FinishFrame();
-    
-    // void WaitForSync(); // VSync
-    
-    void Shutdown();
+    void PresentFrame();
 
+    void Shutdown();
 }

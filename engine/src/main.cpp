@@ -3,6 +3,11 @@
 
 int main() {
     Engine::Init();
+
+    if (!Engine::Running) {
+        return 1;
+    }
+
     Game::Init();
 
     while (Engine::Running && !Engine::Platform::ShouldQuit()) {

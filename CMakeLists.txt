@@ -34,21 +34,31 @@ target_include_directories(OpenMelty PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/tools/include"
 )
 
-# PSP
+# Platform dependencies
 if(PSP)
     target_compile_options(OpenMelty PRIVATE -G0 -Wall -fno-exceptions -fno-rtti)
 
     target_link_libraries(OpenMelty PRIVATE
-        pspdebug
-        pspdisplay
+        pspgu
         pspge
+        pspdisplay
         pspctrl
+        pspdebug
     )
+
     create_pbp_file(
         TARGET OpenMelty
         ICON_PATH NULL
         BACKGROUND_PATH NULL
         PREVIEW_PATH NULL
         TITLE "OpenMelty"
+    )
+else()
+    find_package(SDL2 REQUIRED)
+    find_package(OpenGL REQUIRED)
+
+    target_link_libraries(OpenMelty PRIVATE
+        SDL2::SDL2
+        OpenGL::GL
     )
 endif()
