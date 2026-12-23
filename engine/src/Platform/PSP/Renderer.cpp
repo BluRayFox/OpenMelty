@@ -135,8 +135,8 @@ namespace {
         sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
         sceGuEnable(GU_TEXTURE_2D);
 
-        const float left = command.X - offset.X;
-        const float top = command.Y - offset.Y;
+        const float left = command.X - command.WorldOffset.X;
+        const float top = command.Y - command.WorldOffset.Y;
         const float right = left + command.Width;
         const float bottom = top + command.Height;
         const float centerX = (left + right) * 0.5f;
