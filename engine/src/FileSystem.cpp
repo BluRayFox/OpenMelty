@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <limits>
+#include <sys/stat.h>
 
 namespace Engine::FileSystem {
 
@@ -76,13 +77,8 @@ namespace Engine::FileSystem {
             return false;
         }
 
-        std::FILE* file = std::fopen(normalized.c_str(), "rb");
-        if (!file) {
-            return false;
-        }
-
-        std::fclose(file);
-        return true;
+        struct stat info {};
+        return stat(normalized.c_str(), &info) == 0;
     }
 
 }
