@@ -48,11 +48,13 @@ namespace Engine {
 
         int width = 0;
         int height = 0;
+        int sourceChannels = 0;
         stbi_uc* decoded = stbi_load_from_memory(
             fileData.data(),
             static_cast<int>(fileData.size()),
             &width,
             &height,
+            &sourceChannels,
             STBI_rgb_alpha
         );
 
