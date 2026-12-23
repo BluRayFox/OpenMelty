@@ -6,10 +6,11 @@
 
 #include <pspgu.h>
 #include <pspdisplay.h>
+#include <pspkernel.h>
 
 #include <cmath>
 #include <cstdint>
-#include <utility>
+#include <unordered_map>
 #include <vector>
 
 namespace {
@@ -28,7 +29,16 @@ namespace {
         float Z;
     };
 
-    std::vector<std::vector<std::uint8_t>> FrameTextures;
+    struct CachedTexture {
+        const std::uint8_t* SourcePixels = nullptr;
+        std::uint32_t SourceWidth = 0;
+        std::uint32_t SourceHeight = 0;
+        int TextureWidth = 0;
+        int TextureHeight = 0;
+        std::vector<std::uint8_t> Pixels;
+    };
+
+    std::unordered_map<const Engine::Image*, CachedTexture> Textures;
 
     unsigned int PackColor(const Engine::Renderer::Color& color) {
         return (static_cast<unsigned int>(color.A) << 24) |
@@ -41,6 +51,40 @@ namespace {
         int result = 1;
         while (result < value) result <<= 1;
         return result;
+    }
+
+    CachedTexture& GetTexture(const Engine::Image& image) {
+        auto& cached = Textures[&image];
+        if (cached.SourcePixels == image.GetPixels() &&
+            cached.SourceWidth == image.GetWidth() &&
+            cached.SourceHeight == image.GetHeight() &&
+            !cached.Pixels.empty()) {
+            return cached;
+        }
+
+        cached = {};
+        cached.SourcePixels = image.GetPixels();
+        cached.SourceWidth = image.GetWidth();
+        cached.SourceHeight = image.GetHeight();
+        cached.TextureWidth = NextPowerOfTwo(static_cast<int>(image.GetWidth()));
+        cached.TextureHeight = NextPowerOfTwo(static_cast<int>(image.GetHeight()));
+        cached.Pixels.assign(
+            static_cast<std::size_t>(cached.TextureWidth) * cached.TextureHeight * 4, 0);
+
+        const std::uint8_t* source = image.GetPixels();
+        const int width = static_cast<int>(image.GetWidth());
+        const int height = static_cast<int>(image.GetHeight());
+        for (int row = 0; row < height; ++row) {
+            std::uint8_t* destination = cached.Pixels.data() +
+                static_cast<std::size_t>(row) * cached.TextureWidth * 4;
+            const std::uint8_t* sourceRow = source +
+                static_cast<std::size_t>(row) * width * 4;
+            for (int column = 0; column < width * 4; ++column)
+                destination[column] = sourceRow[column];
+        }
+
+        sceKernelDcacheWritebackInvalidateAll();
+        return cached;
     }
 
     void RotatePoint(float& x, float& y, float centerX, float centerY, float radians) {
@@ -83,28 +127,11 @@ namespace {
     void DrawImage(const Engine::Renderer::Detail::DrawCommand& command,
                    const Engine::Math::Vector2& offset) {
         const Engine::Image& image = *command.ImageData;
-        const int width = static_cast<int>(image.GetWidth());
-        const int height = static_cast<int>(image.GetHeight());
-        const int textureWidth = NextPowerOfTwo(width);
-        const int textureHeight = NextPowerOfTwo(height);
-
-        std::vector<std::uint8_t> pixels(
-            static_cast<std::size_t>(textureWidth) * textureHeight * 4, 0);
-        const std::uint8_t* source = image.GetPixels();
-        for (int row = 0; row < height; ++row) {
-            std::uint8_t* destination = pixels.data() +
-                static_cast<std::size_t>(row) * textureWidth * 4;
-            const std::uint8_t* sourceRow = source +
-                static_cast<std::size_t>(row) * width * 4;
-            for (int column = 0; column < width * 4; ++column)
-                destination[column] = sourceRow[column];
-        }
-
-        FrameTextures.push_back(std::move(pixels));
-        const void* textureData = FrameTextures.back().data();
+        CachedTexture& texture = GetTexture(image);
 
         sceGuTexMode(GU_PSM_8888, 0, 0, 0);
-        sceGuTexImage(0, textureWidth, textureHeight, textureWidth, textureData);
+        sceGuTexImage(0, texture.TextureWidth, texture.TextureHeight,
+                      texture.TextureWidth, texture.Pixels.data());
         sceGuTexFilter(GU_LINEAR, GU_LINEAR);
         sceGuTexFunc(GU_TFX_MODULATE, GU_TCC_RGBA);
         sceGuEnable(GU_TEXTURE_2D);
@@ -123,9 +150,10 @@ namespace {
         const unsigned int color = PackColor(command.Tint);
         const Vertex vertices[4] __attribute__((aligned(16))) = {
             {0, 0, color, x[0], y[0], 0},
-            {static_cast<float>(width), 0, color, x[1], y[1], 0},
-            {0, static_cast<float>(height), color, x[2], y[2], 0},
-            {static_cast<float>(width), static_cast<float>(height), color, x[3], y[3], 0}
+            {static_cast<float>(image.GetWidth()), 0, color, x[1], y[1], 0},
+            {0, static_cast<float>(image.GetHeight()), color, x[2], y[2], 0},
+            {static_cast<float>(image.GetWidth()), static_cast<float>(image.GetHeight()),
+             color, x[3], y[3], 0}
         };
 
         sceGuDrawArray(GU_TRIANGLE_STRIP,
@@ -179,10 +207,13 @@ void Engine::Renderer::Render() {
     Detail::ClearCommands();
 }
 
+void Engine::Renderer::ReleaseImage(const Image& image) {
+    Textures.erase(&image);
+}
+
 void Engine::Renderer::FinishFrame() {
     sceGuFinish();
     sceGuSync(0, 0);
-    FrameTextures.clear();
 }
 
 void Engine::Renderer::PresentFrame() {
@@ -190,7 +221,7 @@ void Engine::Renderer::PresentFrame() {
 }
 
 void Engine::Renderer::Shutdown() {
-    FrameTextures.clear();
+    Textures.clear();
     Detail::ClearCommands();
     sceGuDisplay(GU_FALSE);
     sceGuTerm();
