@@ -17,7 +17,7 @@ namespace Game {
     };
 
     void Update(){
-        Engine::Logger::Info("Game Update");
+        // Engine::Logger::Info("Game Update");
     };
 
     void Shutdown(){
