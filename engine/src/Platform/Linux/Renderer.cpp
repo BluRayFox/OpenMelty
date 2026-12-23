@@ -1,6 +1,6 @@
 /*
     Linux renderer implementation.
-    Uses SDL2 for the window/context and the OpenGL 2.1 fixed pipeline.
+    Uses SDL2 for the window/context and OpenGL 2.1 fixed-function rendering.
 */
 
 #include "Core/Renderer.h"
@@ -8,9 +8,76 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
 
+#include <cmath>
+
 namespace {
     SDL_Window* Window = nullptr;
     SDL_GLContext Context = nullptr;
+
+    void SetColor(const Engine::Renderer::Color& color) {
+        glColor4ub(color.R, color.G, color.B, color.A);
+    }
+
+    void DrawRectangle(const Engine::Renderer::Detail::DrawCommand& command,
+                       const Engine::Math::Vector2& offset) {
+        glDisable(GL_TEXTURE_2D);
+        SetColor(command.Tint);
+
+        const float left = command.X - offset.X;
+        const float top = command.Y - offset.Y;
+        const float centerX = left + command.Width * 0.5f;
+        const float centerY = top + command.Height * 0.5f;
+
+        glPushMatrix();
+        glTranslatef(centerX, centerY, 0.0f);
+        glRotatef(command.Rotation * (180.0f / Engine::Math::Pi), 0.0f, 0.0f, 1.0f);
+        glBegin(GL_QUADS);
+            glVertex2f(-command.Width * 0.5f, -command.Height * 0.5f);
+            glVertex2f( command.Width * 0.5f, -command.Height * 0.5f);
+            glVertex2f( command.Width * 0.5f,  command.Height * 0.5f);
+            glVertex2f(-command.Width * 0.5f,  command.Height * 0.5f);
+        glEnd();
+        glPopMatrix();
+    }
+
+    void DrawImage(const Engine::Renderer::Detail::DrawCommand& command,
+                   const Engine::Math::Vector2& offset) {
+        const Engine::Image& image = *command.ImageData;
+        GLuint texture = 0;
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+                     static_cast<GLsizei>(image.GetWidth()),
+                     static_cast<GLsizei>(image.GetHeight()),
+                     0, GL_RGBA, GL_UNSIGNED_BYTE, image.GetPixels());
+
+        glEnable(GL_TEXTURE_2D);
+        SetColor(command.Tint);
+
+        const float left = command.X - offset.X;
+        const float top = command.Y - offset.Y;
+        const float centerX = left + command.Width * 0.5f;
+        const float centerY = top + command.Height * 0.5f;
+
+        glPushMatrix();
+        glTranslatef(centerX, centerY, 0.0f);
+        glRotatef(command.Rotation * (180.0f / Engine::Math::Pi), 0.0f, 0.0f, 1.0f);
+        glBegin(GL_QUADS);
+            glTexCoord2f(0.0f, 0.0f); glVertex2f(-command.Width * 0.5f, -command.Height * 0.5f);
+            glTexCoord2f(1.0f, 0.0f); glVertex2f( command.Width * 0.5f, -command.Height * 0.5f);
+            glTexCoord2f(1.0f, 1.0f); glVertex2f( command.Width * 0.5f,  command.Height * 0.5f);
+            glTexCoord2f(0.0f, 1.0f); glVertex2f(-command.Width * 0.5f,  command.Height * 0.5f);
+        glEnd();
+        glPopMatrix();
+
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glDeleteTextures(1, &texture);
+    }
 }
 
 bool Engine::Renderer::Init() {
@@ -19,12 +86,8 @@ bool Engine::Renderer::Init() {
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 
     Window = SDL_CreateWindow(
-        "OpenMelty",
-        SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED,
-        960,
-        544,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
+        "OpenMelty", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        960, 544, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI
     );
 
     if (!Window) {
@@ -41,7 +104,6 @@ bool Engine::Renderer::Init() {
     }
 
     SDL_GL_SetSwapInterval(0);
-
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glMatrixMode(GL_PROJECTION);
@@ -49,52 +111,50 @@ bool Engine::Renderer::Init() {
     glOrtho(0.0, 480.0, 272.0, 0.0, -1.0, 1.0);
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
-
     return true;
 }
 
 void Engine::Renderer::BeginFrame() {
-    if (!Context) {
-        return;
-    }
+    if (!Context) return;
 
-    int width = 0;
-    int height = 0;
+    int width = 0, height = 0;
     SDL_GL_GetDrawableSize(Window, &width, &height);
     glViewport(0, 0, width, height);
 
-    glClearColor(0.08f, 0.08f, 0.10f, 1.0f);
+    const Color clear = Detail::GetClearColor();
+    glClearColor(clear.R / 255.0f, clear.G / 255.0f,
+                 clear.B / 255.0f, clear.A / 255.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 }
 
 void Engine::Renderer::Render() {
-    if (!Context) {
-        return;
+    if (!Context) return;
+
+    const Detail::DrawCommand* commands = Detail::GetCommands();
+    const std::uint32_t count = Detail::GetCommandCount();
+    const Math::Vector2 offset = Detail::GetWorldOffset();
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    for (std::uint32_t i = 0; i < count; ++i) {
+        if (commands[i].Type == Detail::CommandType::Image) {
+            DrawImage(commands[i], offset);
+        } else {
+            DrawRectangle(commands[i], offset);
+        }
     }
 
-    // Temporary renderer smoke test: one interpolated RGB triangle.
-    glBegin(GL_TRIANGLES);
-        glColor3f(1.0f, 0.25f, 0.25f);
-        glVertex2f(240.0f, 64.0f);
-
-        glColor3f(0.25f, 1.0f, 0.35f);
-        glVertex2f(112.0f, 224.0f);
-
-        glColor3f(0.25f, 0.45f, 1.0f);
-        glVertex2f(368.0f, 224.0f);
-    glEnd();
+    glDisable(GL_TEXTURE_2D);
+    Detail::ClearCommands();
 }
 
 void Engine::Renderer::FinishFrame() {
-    if (Context) {
-        glFlush();
-    }
+    if (Context) glFlush();
 }
 
 void Engine::Renderer::PresentFrame() {
-    if (Context) {
-        SDL_GL_SwapWindow(Window);
-    }
+    if (Context) SDL_GL_SwapWindow(Window);
 }
 
 void Engine::Renderer::Shutdown() {
@@ -102,9 +162,9 @@ void Engine::Renderer::Shutdown() {
         SDL_GL_DeleteContext(Context);
         Context = nullptr;
     }
-
     if (Window) {
         SDL_DestroyWindow(Window);
         Window = nullptr;
     }
+    Detail::ClearCommands();
 }
