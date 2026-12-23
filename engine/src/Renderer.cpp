@@ -54,6 +54,11 @@ namespace Engine::Renderer {
         Commands.push_back(command);
     }
 
+    void ReleaseImage(const Image& image) {
+        (void)image;
+        // The platform backend owns and releases its cached GPU representation.
+    }
+
     void SetWorldOffset(const Math::Vector2& offset) {
         WorldOffset = offset;
     }
