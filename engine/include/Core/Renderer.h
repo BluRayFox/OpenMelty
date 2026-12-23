@@ -35,6 +35,9 @@ namespace Engine::Renderer {
     void DrawRectangle(float x, float y, float width, float height,
                        Color color = Color::White);
 
+    // Release the renderer's cached GPU copy before unloading or destroying an image.
+    void ReleaseImage(const Image& image);
+
     // World coordinates are translated by the negative world offset.
     void SetWorldOffset(const Math::Vector2& offset);
     Math::Vector2 GetWorldOffset();
