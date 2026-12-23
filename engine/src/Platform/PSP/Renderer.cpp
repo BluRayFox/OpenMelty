@@ -109,18 +109,28 @@ namespace {
         for (int i = 0; i < 4; ++i)
             RotatePoint(x[i], y[i], centerX, centerY, command.Rotation);
 
-        const unsigned int color = PackColor(command.Tint);
-        auto* vertices = static_cast<Vertex*>(sceGuGetMemory(sizeof(Vertex) * 4));
+        // Rectangle vertices contain positions only. The previous code passed
+        // the textured Vertex layout while omitting GU_TEXTURE_32BITF, causing
+        // the GU to read the UV floats as the color attribute.
+        struct PositionVertex {
+            float X;
+            float Y;
+            float Z;
+        };
+
+        auto* vertices = static_cast<PositionVertex*>(
+            sceGuGetMemory(sizeof(PositionVertex) * 4));
         if (!vertices) return;
 
-        vertices[0] = {0, 0, color, x[0], y[0], 0};
-        vertices[1] = {0, 0, color, x[1], y[1], 0};
-        vertices[2] = {0, 0, color, x[2], y[2], 0};
-        vertices[3] = {0, 0, color, x[3], y[3], 0};
+        vertices[0] = {x[0], y[0], 0};
+        vertices[1] = {x[1], y[1], 0};
+        vertices[2] = {x[2], y[2], 0};
+        vertices[3] = {x[3], y[3], 0};
 
         sceGuDisable(GU_TEXTURE_2D);
+        sceGuColor(PackColor(command.Tint));
         sceGuDrawArray(GU_TRIANGLE_STRIP,
-            GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D,
+            GU_VERTEX_32BITF | GU_TRANSFORM_2D,
             4, nullptr, vertices);
     }
 
