@@ -60,13 +60,13 @@ namespace Engine::Renderer {
             float Height = 0.0f;
             float Rotation = 0.0f;
             Color Tint = Color::White;
+            Math::Vector2 WorldOffset{};
         };
 
         const DrawCommand* GetCommands();
         std::uint32_t GetCommandCount();
         void ClearCommands();
         Color GetClearColor();
-        Math::Vector2 GetWorldOffset();
     }
 
 }
