@@ -1,14 +1,16 @@
-
 #include "Engine.h"
 #include "game.h"
 
-int main(){
+int main() {
     Engine::Init();
     Game::Init();
 
-    while (Engine::Running) {
+    while (Engine::Running && !Engine::Platform::ShouldQuit()) {
         Engine::Update();
-        Game::Update();
+
+        if (Engine::Running && !Engine::Platform::ShouldQuit()) {
+            Game::Update();
+        }
     }
 
     Game::Shutdown();
