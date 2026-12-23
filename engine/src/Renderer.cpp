@@ -78,6 +78,10 @@ namespace Engine::Renderer {
         Color GetClearColor() {
             return ClearColor;
         }
+
+        Math::Vector2 GetWorldOffset() {
+            return WorldOffset;
+        }
     }
 
 }
