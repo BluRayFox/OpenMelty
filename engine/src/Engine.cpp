@@ -28,11 +28,12 @@ namespace Engine {
 
         Render::BeginFrame();
         Render::Render();
+        Render::FinishFrame();
 
-        // Wait before presenting so the PSP swaps buffers at VBlank.
+        // Wait for the platform's frame boundary before swapping buffers.
         Platform::WaitForFrame();
 
-        Render::FinishFrame();
+        Render::PresentFrame();
     }
 
     void Shutdown() {
