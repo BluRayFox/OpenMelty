@@ -73,6 +73,9 @@ void Engine::Renderer::Render() {
 void Engine::Renderer::FinishFrame() {
     sceGuFinish();
     sceGuSync(0, 0);
+}
+
+void Engine::Renderer::PresentFrame() {
     sceGuSwapBuffers();
 }
 
