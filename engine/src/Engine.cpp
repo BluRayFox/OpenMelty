@@ -26,6 +26,7 @@ namespace Engine {
     } Config;
 
     void Init(){
+        Platform::Init();
         Render::Init();
         Log::Info("Engine Started.");
 
@@ -45,17 +46,20 @@ namespace Engine {
         Render::Render();
         Render::FinishFrame();
 
+        Platform::WaitForFrame();
+
         // Sleep
         //if (Config.FramerateLimitEnabled) {
             // auto delay = std::chrono::duration<float>(1.0f / Config.FramerateLimit);
             // std::this_thread::sleep_for(delay);
         //}
-
-        Engine::Platform::WaitForFrame();
     };
 
     void Shutdown(){
         Running = false;
+
+        Renderer::Shutdown();
+        Platform::Shutdown();
     };
 
 }
