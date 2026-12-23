@@ -1,13 +1,17 @@
-#pragma once   
-// #include "chrono"
+#pragma once
 
 namespace Engine {
     namespace Platform {
-        
-        // Init Platform stuff
+        // Initialize platform-specific systems.
         void Init();
-        void Shutdown();
 
+        // Returns true when the platform requests the application to quit.
+        bool ShouldQuit();
+
+        // Wait until the next frame.
         void WaitForFrame();
+
+        // Shut down platform-specific systems.
+        void Shutdown();
     }
 }
