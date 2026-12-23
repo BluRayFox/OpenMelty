@@ -61,8 +61,8 @@ namespace {
         glDisable(GL_TEXTURE_2D);
         SetColor(command.Tint);
 
-        const float left = command.X - offset.X;
-        const float top = command.Y - offset.Y;
+        const float left = command.X - command.WorldOffset.X;
+        const float top = command.Y - command.WorldOffset.Y;
         const float centerX = left + command.Width * 0.5f;
         const float centerY = top + command.Height * 0.5f;
 
@@ -163,16 +163,15 @@ void Engine::Renderer::Render() {
 
     const Detail::DrawCommand* commands = Detail::GetCommands();
     const std::uint32_t count = Detail::GetCommandCount();
-    const Math::Vector2 offset = Detail::GetWorldOffset();
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     for (std::uint32_t i = 0; i < count; ++i) {
         if (commands[i].Type == Detail::CommandType::Image)
-            DrawImageCommand(commands[i], offset);
+            DrawImageCommand(commands[i], commands[i].WorldOffset);
         else
-            DrawRectangleCommand(commands[i], offset);
+            DrawRectangleCommand(commands[i], commands[i].WorldOffset);
     }
 
     glDisable(GL_TEXTURE_2D);
