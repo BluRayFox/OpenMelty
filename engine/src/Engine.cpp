@@ -3,6 +3,7 @@
 
 #include "Core/Logger.h"
 #include "Core/Renderer.h"
+#include "Core/Platform.h"
 
 #include <chrono>
 #include <thread>
@@ -45,10 +46,12 @@ namespace Engine {
         Render::FinishFrame();
 
         // Sleep
-       if (Config.FramerateLimitEnabled) {
-            auto delay = std::chrono::duration<float>(1.0f / Config.FramerateLimit);
-            std::this_thread::sleep_for(delay);
-       }
+        //if (Config.FramerateLimitEnabled) {
+            // auto delay = std::chrono::duration<float>(1.0f / Config.FramerateLimit);
+            // std::this_thread::sleep_for(delay);
+        //}
+
+        Engine::Platform::WaitForFrame();
     };
 
     void Shutdown(){
