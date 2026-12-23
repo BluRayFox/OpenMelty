@@ -11,11 +11,10 @@ int main() {
     Game::Init();
 
     while (Engine::Running && !Engine::Platform::ShouldQuit()) {
-        Engine::Update();
+        Game::Update();
+        Game::Render();
 
-        if (Engine::Running && !Engine::Platform::ShouldQuit()) {
-            Game::Update();
-        }
+        Engine::Update();
     }
 
     Game::Shutdown();
