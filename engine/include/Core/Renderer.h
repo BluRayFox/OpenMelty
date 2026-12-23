@@ -11,6 +11,7 @@ namespace Engine::Renderer {
     void BeginFrame();
     void Render();
     void FinishFrame();
+    void PresentFrame();
 
     void Shutdown();
 }
