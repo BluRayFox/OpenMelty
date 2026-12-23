@@ -39,11 +39,11 @@ if(PSP)
     target_compile_options(OpenMelty PRIVATE -G0 -Wall -fno-exceptions -fno-rtti)
 
     target_link_libraries(OpenMelty PRIVATE
-        pspdebug
-        pspdisplay
-        pspge
         pspgu
+        pspge
+        pspdisplay
         pspctrl
+        pspdebug
     )
 
     create_pbp_file(
