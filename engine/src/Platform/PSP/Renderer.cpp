@@ -110,12 +110,13 @@ namespace {
             RotatePoint(x[i], y[i], centerX, centerY, command.Rotation);
 
         const unsigned int color = PackColor(command.Tint);
-        const Vertex vertices[4] __attribute__((aligned(16))) = {
-            {0, 0, color, x[0], y[0], 0},
-            {0, 0, color, x[1], y[1], 0},
-            {0, 0, color, x[2], y[2], 0},
-            {0, 0, color, x[3], y[3], 0}
-        };
+        auto* vertices = static_cast<Vertex*>(sceGuGetMemory(sizeof(Vertex) * 4));
+        if (!vertices) return;
+
+        vertices[0] = {0, 0, color, x[0], y[0], 0};
+        vertices[1] = {0, 0, color, x[1], y[1], 0};
+        vertices[2] = {0, 0, color, x[2], y[2], 0};
+        vertices[3] = {0, 0, color, x[3], y[3], 0};
 
         sceGuDisable(GU_TEXTURE_2D);
         sceGuDrawArray(GU_TRIANGLE_STRIP,
@@ -147,13 +148,14 @@ namespace {
             RotatePoint(x[i], y[i], centerX, centerY, command.Rotation);
 
         const unsigned int color = PackColor(command.Tint);
-        const Vertex vertices[4] __attribute__((aligned(16))) = {
-            {0, 0, color, x[0], y[0], 0},
-            {static_cast<float>(image.GetWidth()), 0, color, x[1], y[1], 0},
-            {0, static_cast<float>(image.GetHeight()), color, x[2], y[2], 0},
-            {static_cast<float>(image.GetWidth()), static_cast<float>(image.GetHeight()),
-             color, x[3], y[3], 0}
-        };
+        auto* vertices = static_cast<Vertex*>(sceGuGetMemory(sizeof(Vertex) * 4));
+        if (!vertices) return;
+
+        vertices[0] = {0, 0, color, x[0], y[0], 0};
+        vertices[1] = {static_cast<float>(image.GetWidth()), 0, color, x[1], y[1], 0};
+        vertices[2] = {0, static_cast<float>(image.GetHeight()), color, x[2], y[2], 0};
+        vertices[3] = {static_cast<float>(image.GetWidth()),
+                       static_cast<float>(image.GetHeight()), color, x[3], y[3], 0};
 
         sceGuDrawArray(GU_TRIANGLE_STRIP,
             GU_TEXTURE_32BITF | GU_COLOR_8888 | GU_VERTEX_32BITF | GU_TRANSFORM_2D,
