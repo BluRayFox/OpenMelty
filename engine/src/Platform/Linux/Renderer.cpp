@@ -8,14 +8,52 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
 
-#include <cmath>
+#include <unordered_map>
 
 namespace {
     SDL_Window* Window = nullptr;
     SDL_GLContext Context = nullptr;
 
+    struct CachedTexture {
+        const std::uint8_t* SourcePixels = nullptr;
+        std::uint32_t Width = 0;
+        std::uint32_t Height = 0;
+        GLuint Texture = 0;
+    };
+
+    std::unordered_map<const Engine::Image*, CachedTexture> Textures;
+
     void SetColor(const Engine::Renderer::Color& color) {
         glColor4ub(color.R, color.G, color.B, color.A);
+    }
+
+    GLuint GetTexture(const Engine::Image& image) {
+        auto& cached = Textures[&image];
+        if (cached.Texture != 0 &&
+            cached.SourcePixels == image.GetPixels() &&
+            cached.Width == image.GetWidth() &&
+            cached.Height == image.GetHeight()) {
+            return cached.Texture;
+        }
+
+        if (cached.Texture != 0) glDeleteTextures(1, &cached.Texture);
+        cached = {};
+        cached.SourcePixels = image.GetPixels();
+        cached.Width = image.GetWidth();
+        cached.Height = image.GetHeight();
+
+        glGenTextures(1, &cached.Texture);
+        glBindTexture(GL_TEXTURE_2D, cached.Texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
+                     static_cast<GLsizei>(image.GetWidth()),
+                     static_cast<GLsizei>(image.GetHeight()),
+                     0, GL_RGBA, GL_UNSIGNED_BYTE, image.GetPixels());
+        return cached.Texture;
     }
 
     void DrawRectangle(const Engine::Renderer::Detail::DrawCommand& command,
@@ -43,19 +81,7 @@ namespace {
     void DrawImage(const Engine::Renderer::Detail::DrawCommand& command,
                    const Engine::Math::Vector2& offset) {
         const Engine::Image& image = *command.ImageData;
-        GLuint texture = 0;
-        glGenTextures(1, &texture);
-        glBindTexture(GL_TEXTURE_2D, texture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA,
-                     static_cast<GLsizei>(image.GetWidth()),
-                     static_cast<GLsizei>(image.GetHeight()),
-                     0, GL_RGBA, GL_UNSIGNED_BYTE, image.GetPixels());
-
+        glBindTexture(GL_TEXTURE_2D, GetTexture(image));
         glEnable(GL_TEXTURE_2D);
         SetColor(command.Tint);
 
@@ -74,9 +100,14 @@ namespace {
             glTexCoord2f(0.0f, 1.0f); glVertex2f(-command.Width * 0.5f,  command.Height * 0.5f);
         glEnd();
         glPopMatrix();
+    }
 
-        glBindTexture(GL_TEXTURE_2D, 0);
-        glDeleteTextures(1, &texture);
+    void ReleaseTexture(const Engine::Image& image) {
+        const auto found = Textures.find(&image);
+        if (found == Textures.end()) return;
+        if (found->second.Texture != 0)
+            glDeleteTextures(1, &found->second.Texture);
+        Textures.erase(found);
     }
 }
 
@@ -138,15 +169,19 @@ void Engine::Renderer::Render() {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     for (std::uint32_t i = 0; i < count; ++i) {
-        if (commands[i].Type == Detail::CommandType::Image) {
+        if (commands[i].Type == Detail::CommandType::Image)
             DrawImage(commands[i], offset);
-        } else {
+        else
             DrawRectangle(commands[i], offset);
-        }
     }
 
     glDisable(GL_TEXTURE_2D);
     Detail::ClearCommands();
+}
+
+void Engine::Renderer::ReleaseImage(const Image& image) {
+    if (Context) ReleaseTexture(image);
+    else Textures.erase(&image);
 }
 
 void Engine::Renderer::FinishFrame() {
@@ -159,9 +194,15 @@ void Engine::Renderer::PresentFrame() {
 
 void Engine::Renderer::Shutdown() {
     if (Context) {
+        for (auto& entry : Textures)
+            if (entry.second.Texture != 0)
+                glDeleteTextures(1, &entry.second.Texture);
+        Textures.clear();
+
         SDL_GL_DeleteContext(Context);
         Context = nullptr;
     }
+
     if (Window) {
         SDL_DestroyWindow(Window);
         Window = nullptr;
