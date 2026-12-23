@@ -96,8 +96,7 @@ namespace {
         y = centerY + dx * sine + dy * cosine;
     }
 
-    void DrawRectangleCommand(const Engine::Renderer::Detail::DrawCommand& command,
-                       const Engine::Math::Vector2& offset) {
+    void DrawRectangleCommand(const Engine::Renderer::Detail::DrawCommand& command) {
         const float left = command.X - command.WorldOffset.X;
         const float top = command.Y - command.WorldOffset.Y;
         const float right = left + command.Width;
@@ -124,9 +123,9 @@ namespace {
             4, nullptr, vertices);
     }
 
-    void DrawImageCommand(const Engine::Renderer::Detail::DrawCommand& command,
-                   const Engine::Math::Vector2& offset) {
+    void DrawImageCommand(const Engine::Renderer::Detail::DrawCommand& command) {
         const Engine::Image& image = *command.ImageData;
+        if (!image.IsLoaded()) return;
         CachedTexture& texture = GetTexture(image);
 
         sceGuTexMode(GU_PSM_8888, 0, 0, 0);
@@ -197,9 +196,9 @@ void Engine::Renderer::Render() {
 
     for (std::uint32_t i = 0; i < count; ++i) {
         if (commands[i].Type == Detail::CommandType::Image)
-            DrawImageCommand(commands[i], commands[i].WorldOffset);
+            DrawImageCommand(commands[i]);
         else
-            DrawRectangleCommand(commands[i], commands[i].WorldOffset);
+            DrawRectangleCommand(commands[i]);
     }
 
     sceGuDisable(GU_TEXTURE_2D);
