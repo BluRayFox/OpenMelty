@@ -12,7 +12,7 @@ namespace Engine::FileSystem {
     // Writes the complete buffer, replacing the destination file.
     bool WriteFile(const std::string& path, const std::vector<std::uint8_t>& data);
 
-    // Returns true when the path can be opened for reading.
+    // Returns true when a filesystem entry exists at the path.
     bool Exists(const std::string& path);
 
 }
