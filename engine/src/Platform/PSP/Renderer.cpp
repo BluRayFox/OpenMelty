@@ -98,8 +98,8 @@ namespace {
 
     void DrawRectangleCommand(const Engine::Renderer::Detail::DrawCommand& command,
                        const Engine::Math::Vector2& offset) {
-        const float left = command.X - offset.X;
-        const float top = command.Y - offset.Y;
+        const float left = command.X - command.WorldOffset.X;
+        const float top = command.Y - command.WorldOffset.Y;
         const float right = left + command.Width;
         const float bottom = top + command.Height;
         const float centerX = (left + right) * 0.5f;
@@ -191,16 +191,15 @@ void Engine::Renderer::BeginFrame() {
 void Engine::Renderer::Render() {
     const Detail::DrawCommand* commands = Detail::GetCommands();
     const std::uint32_t count = Detail::GetCommandCount();
-    const Math::Vector2 offset = Detail::GetWorldOffset();
 
     sceGuEnable(GU_BLEND);
     sceGuBlendFunc(GU_ADD, GU_SRC_ALPHA, GU_ONE_MINUS_SRC_ALPHA, 0, 0);
 
     for (std::uint32_t i = 0; i < count; ++i) {
         if (commands[i].Type == Detail::CommandType::Image)
-            DrawImageCommand(commands[i], offset);
+            DrawImageCommand(commands[i], commands[i].WorldOffset);
         else
-            DrawRectangleCommand(commands[i], offset);
+            DrawRectangleCommand(commands[i], commands[i].WorldOffset);
     }
 
     sceGuDisable(GU_TEXTURE_2D);
