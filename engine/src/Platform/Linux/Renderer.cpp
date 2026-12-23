@@ -87,6 +87,12 @@ void Engine::Renderer::Render() {
 
 void Engine::Renderer::FinishFrame() {
     if (Context) {
+        glFlush();
+    }
+}
+
+void Engine::Renderer::PresentFrame() {
+    if (Context) {
         SDL_GL_SwapWindow(Window);
     }
 }
