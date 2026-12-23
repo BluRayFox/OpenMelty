@@ -84,8 +84,8 @@ namespace {
         glEnable(GL_TEXTURE_2D);
         SetColor(command.Tint);
 
-        const float left = command.X - offset.X;
-        const float top = command.Y - offset.Y;
+        const float left = command.X - command.WorldOffset.X;
+        const float top = command.Y - command.WorldOffset.Y;
         const float centerX = left + command.Width * 0.5f;
         const float centerY = top + command.Height * 0.5f;
 
