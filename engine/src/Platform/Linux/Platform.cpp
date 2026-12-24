@@ -127,7 +127,7 @@ bool Engine::Input::IsDown(Engine::Input::Key key) {
 
 void Engine::Platform::Init() {
     ExitRequested = false;
-    SDLReady = SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) == 0;
+    SDLReady = SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER | SDL_INIT_AUDIO) == 0;
 
     if (!SDLReady) {
         SDL_Log("SDL initialization failed: %s", SDL_GetError());
