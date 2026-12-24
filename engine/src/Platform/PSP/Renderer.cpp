@@ -1,39 +1,52 @@
 /*
-    Temporary PSP display diagnostic using the PSPSDK debug screen.
-    Initialize before main() and before any engine subsystem starts.
+    Minimal PSP GU diagnostic.
+    This intentionally tests GU initialization and framebuffer presentation
+    without involving textures or the engine draw-command queue.
 */
 
 #include "Core/Renderer.h"
 
-#include <pspdebug.h>
+#include <pspgu.h>
 #include <pspdisplay.h>
 
 namespace {
-    __attribute__((constructor))
-    void InitializeDebugDisplay() {
-        pspDebugScreenInit();
-        pspDebugScreenSetBackColor(0x0000AA00);
-        pspDebugScreenSetTextColor(0x00FFFFFF);
-        pspDebugScreenClear();
-        pspDebugScreenPrintf("OpenMelty PSP display diagnostic\n");
-        pspDebugScreenPrintf("\n");
-        pspDebugScreenPrintf("Initialized before main().\n");
-        pspDebugScreenPrintf("No GU renderer or audio subsystem yet.\n");
-    }
+    constexpr int ScreenWidth = 480;
+    constexpr int ScreenHeight = 272;
+    constexpr int BufferWidth = 512;
+
+    alignas(16) unsigned int DisplayList[4096];
+
+    bool GuInitialized = false;
 }
 
 bool Engine::Renderer::Init() {
-    // Reassert the LCD mode and framebuffer after engine startup.
-    sceDisplaySetMode(PSP_DISPLAY_MODE_LCD, 480, 272);
-    pspDebugScreenInit();
-    pspDebugScreenSetBackColor(0x0000AA00);
-    pspDebugScreenSetTextColor(0x00FFFFFF);
-    pspDebugScreenClear();
-    pspDebugScreenPrintf("OpenMelty PSP display diagnostic\n");
-    pspDebugScreenPrintf("\n");
-    pspDebugScreenPrintf("Pre-main and engine initialization ran.\n");
-    pspDebugScreenPrintf("If this remains visible, display works.\n");
+    sceDisplaySetMode(PSP_DISPLAY_MODE_LCD, ScreenWidth, ScreenHeight);
+
+    sceGuInit();
+    sceGuStart(GU_DIRECT, DisplayList);
+
+    sceGuDrawBuffer(GU_PSM_8888, (void*)0x00000, BufferWidth);
+    sceGuDispBuffer(ScreenWidth, ScreenHeight, (void*)0x88000, BufferWidth);
+    sceGuOffset(2048 - (ScreenWidth / 2), 2048 - (ScreenHeight / 2));
+    sceGuViewport(2048, 2048, ScreenWidth, ScreenHeight);
+    sceGuScissor(0, 0, ScreenWidth, ScreenHeight);
+    sceGuEnable(GU_SCISSOR_TEST);
+    sceGuDisable(GU_CULL_FACE);
+    sceGuDisable(GU_DEPTH_TEST);
+
+    // Draw one unmistakable frame using only the GU clear operation.
+    sceGuClearColor(0xFF00FF00);
+    sceGuClear(GU_COLOR_BUFFER_BIT);
+
+    sceGuFinish();
+    sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
     sceDisplayWaitVblankStart();
+
+    // Present the buffer that was just cleared.
+    sceGuSwapBuffers();
+    sceGuDisplay(GU_TRUE);
+
+    GuInitialized = true;
     return true;
 }
 
@@ -55,4 +68,9 @@ void Engine::Renderer::PresentFrame() {
 
 void Engine::Renderer::Shutdown() {
     Detail::ClearCommands();
+    if (GuInitialized) {
+        sceGuDisplay(GU_FALSE);
+        sceGuTerm();
+        GuInitialized = false;
+    }
 }
