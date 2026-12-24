@@ -5,6 +5,10 @@ namespace Engine {
         // Initialize platform-specific systems.
         void Init();
 
+        // Initialize and shut down the platform audio output.
+        bool InitAudio();
+        void ShutdownAudio();
+
         // Poll platform input and update the input state for this frame.
         void UpdateInput();
 
