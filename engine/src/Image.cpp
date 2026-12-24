@@ -18,8 +18,9 @@
 namespace Engine {
 
     Image::Image(Image&& other) noexcept
-        : Width(other.Width), Height(other.Height),
-          Pixels(std::move(other.Pixels)), Filter(other.Filter) {
+        : Filter(other.Filter),
+          Width(other.Width), Height(other.Height),
+          Pixels(std::move(other.Pixels)) {
         other.Width = 0;
         other.Height = 0;
     }
