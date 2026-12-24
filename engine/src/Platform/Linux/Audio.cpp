@@ -8,8 +8,11 @@
 
 #include <SDL2/SDL.h>
 
+#include <atomic>
+
 namespace {
     SDL_AudioDeviceID AudioDevice = 0;
+    std::atomic_flag AudioMutex = ATOMIC_FLAG_INIT;
 
     void AudioCallback(void*, Uint8* stream, int length) {
         auto* output = reinterpret_cast<std::int16_t*>(stream);
@@ -50,4 +53,12 @@ void Engine::Platform::ShutdownAudio() {
         AudioDevice = 0;
         SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
+}
+
+void Engine::Platform::LockAudio() {
+    while (AudioMutex.test_and_set(std::memory_order_acquire)) {}
+}
+
+void Engine::Platform::UnlockAudio() {
+    AudioMutex.clear(std::memory_order_release);
 }
