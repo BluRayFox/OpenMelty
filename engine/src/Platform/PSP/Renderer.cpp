@@ -28,9 +28,8 @@ bool Engine::Renderer::Init() {
     DisplayBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
     DepthBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_4444);
 
-    if (!DrawBuffer || !DisplayBuffer || !DepthBuffer) {
-        return false;
-    }
+    // guGetStaticVramBuffer() may validly return the VRAM base as nullptr
+    // (offset zero). Do not use pointer truthiness to validate VRAM buffers.
 
     sceGuInit();
     sceGuStart(GU_DIRECT, DisplayList);
