@@ -1,7 +1,7 @@
 /*
     Minimal PSP GU diagnostic.
-    This intentionally tests GU initialization and framebuffer presentation
-    without involving textures or the engine draw-command queue.
+    Uses the standard PSPSDK framebuffer setup and frame lifecycle.
+    No textures or engine draw commands are involved.
 */
 
 #include "Core/Renderer.h"
@@ -14,36 +14,41 @@ namespace {
     constexpr int ScreenHeight = 272;
     constexpr int BufferWidth = 512;
 
-    alignas(16) unsigned int DisplayList[4096];
+    alignas(16) unsigned int DisplayList[262144];
 
+    void* DrawBuffer = nullptr;
+    void* DisplayBuffer = nullptr;
+    void* DepthBuffer = nullptr;
     bool GuInitialized = false;
 }
 
 bool Engine::Renderer::Init() {
-    sceDisplaySetMode(PSP_DISPLAY_MODE_LCD, ScreenWidth, ScreenHeight);
+    // Allocate all three buffers from the PSP's EDRAM using PSPSDK helpers.
+    DrawBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
+    DisplayBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
+    DepthBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_4444);
+
+    if (!DrawBuffer || !DisplayBuffer || !DepthBuffer) {
+        return false;
+    }
 
     sceGuInit();
     sceGuStart(GU_DIRECT, DisplayList);
 
-    sceGuDrawBuffer(GU_PSM_8888, (void*)0x00000, BufferWidth);
-    sceGuDispBuffer(ScreenWidth, ScreenHeight, (void*)0x88000, BufferWidth);
+    sceGuDrawBuffer(GU_PSM_8888, DrawBuffer, BufferWidth);
+    sceGuDispBuffer(ScreenWidth, ScreenHeight, DisplayBuffer, BufferWidth);
+    sceGuDepthBuffer(DepthBuffer, BufferWidth);
     sceGuOffset(2048 - (ScreenWidth / 2), 2048 - (ScreenHeight / 2));
     sceGuViewport(2048, 2048, ScreenWidth, ScreenHeight);
+    sceGuDepthRange(65535, 0);
     sceGuScissor(0, 0, ScreenWidth, ScreenHeight);
     sceGuEnable(GU_SCISSOR_TEST);
-    sceGuDisable(GU_CULL_FACE);
     sceGuDisable(GU_DEPTH_TEST);
-
-    // Draw one unmistakable frame using only the GU clear operation.
-    sceGuClearColor(0xFF00FF00);
-    sceGuClear(GU_COLOR_BUFFER_BIT);
+    sceGuDisable(GU_CULL_FACE);
 
     sceGuFinish();
     sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
     sceDisplayWaitVblankStart();
-
-    // Present the buffer that was just cleared.
-    sceGuSwapBuffers();
     sceGuDisplay(GU_TRUE);
 
     GuInitialized = true;
@@ -51,6 +56,11 @@ bool Engine::Renderer::Init() {
 }
 
 void Engine::Renderer::BeginFrame() {
+    if (!GuInitialized) return;
+
+    sceGuStart(GU_DIRECT, DisplayList);
+    sceGuClearColor(0xFF00FF00);
+    sceGuClear(GU_COLOR_BUFFER_BIT);
 }
 
 void Engine::Renderer::Render() {
@@ -61,9 +71,16 @@ void Engine::Renderer::ReleaseImage(const Image&) {
 }
 
 void Engine::Renderer::FinishFrame() {
+    if (!GuInitialized) return;
+
+    sceGuFinish();
+    sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
 }
 
 void Engine::Renderer::PresentFrame() {
+    if (GuInitialized) {
+        sceGuSwapBuffers();
+    }
 }
 
 void Engine::Renderer::Shutdown() {
