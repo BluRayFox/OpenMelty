@@ -187,8 +187,10 @@ namespace {
 bool Engine::Renderer::Init() {
     sceGuInit();
     sceGuStart(GU_DIRECT, DisplayList);
+    // Diagnostic single-buffer mode: render directly into the displayed
+    // framebuffer so buffer swapping cannot hide otherwise valid output.
     sceGuDrawBuffer(GU_PSM_8888, (void*)0, BufferWidth);
-    sceGuDispBuffer(ScreenWidth, ScreenHeight, (void*)0x88000, BufferWidth);
+    sceGuDispBuffer(ScreenWidth, ScreenHeight, (void*)0, BufferWidth);
     sceGuOffset(2048 - (ScreenWidth / 2), 2048 - (ScreenHeight / 2));
     sceGuViewport(2048, 2048, ScreenWidth, ScreenHeight);
     sceGuScissor(0, 0, ScreenWidth, ScreenHeight);
@@ -239,7 +241,7 @@ void Engine::Renderer::FinishFrame() {
 }
 
 void Engine::Renderer::PresentFrame() {
-    sceGuSwapBuffers();
+    // Intentionally disabled while testing direct single-buffer output.
 }
 
 void Engine::Renderer::Shutdown() {
