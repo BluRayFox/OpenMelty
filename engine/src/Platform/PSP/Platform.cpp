@@ -19,6 +19,7 @@ namespace {
     using Engine::Input::Key;
 
     volatile int ExitRequested = 0;
+    SceUID AudioMutex = -1;
     std::array<bool, static_cast<std::size_t>(Key::Count)> KeyStates{};
 
     int ExitCallback(int, int, void*) {
@@ -69,6 +70,7 @@ bool Engine::Input::IsDown(Engine::Input::Key key) {
 
 void Engine::Platform::Init() {
     ExitRequested = 0;
+    AudioMutex = sceKernelCreateSema("OpenMelty Audio Mutex", 0, 1, 1, nullptr);
     sceCtrlSetSamplingCycle(0);
     sceCtrlSetSamplingMode(PSP_CTRL_MODE_DIGITAL);
     SetupCallbacks();
@@ -104,6 +106,18 @@ void Engine::Platform::WaitForFrame() {
     sceDisplayWaitVblankStart();
 }
 
+void Engine::Platform::LockAudio() {
+    if (AudioMutex >= 0) sceKernelWaitSema(AudioMutex, 1, nullptr);
+}
+
+void Engine::Platform::UnlockAudio() {
+    if (AudioMutex >= 0) sceKernelSignalSema(AudioMutex, 1);
+}
+
 void Engine::Platform::Shutdown() {
+    if (AudioMutex >= 0) {
+        sceKernelDeleteSema(AudioMutex);
+        AudioMutex = -1;
+    }
     sceKernelExitGame();
 }
