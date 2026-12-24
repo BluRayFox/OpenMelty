@@ -1,0 +1,31 @@
+/*
+    Audio service.
+
+    Supported files: uncompressed PCM WAV (8-bit or 16-bit, mono or stereo).
+    Volume is in the range [0, 1]. Playback speed is clamped to [0.05, 4].
+    Sound time values are expressed in seconds.
+*/
+
+#pragma once
+
+namespace Engine::Audio {
+    using SoundId = unsigned int;
+
+    bool Init();
+    void Shutdown();
+
+    // Returns 0 when the file cannot be loaded.
+    SoundId Load(const char* path);
+    void Unload(SoundId sound);
+
+    // Play restarts the sound from the beginning.
+    void Play(SoundId sound);
+    void Stop(SoundId sound);
+
+    void SetVolume(float volume);
+    void SetSoundVolume(SoundId sound, float volume);
+
+    void SetSoundSpeed(SoundId sound, float speed);
+    void SetSoundTime(SoundId sound, float time);
+    float GetSoundTime(SoundId sound);
+}
