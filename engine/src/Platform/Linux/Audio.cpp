@@ -1,0 +1,45 @@
+/*
+    Linux audio output using SDL2's audio callback.
+*/
+
+#include "Core/AudioMixer.h"
+#include "Core/Logger.h"
+
+#include <SDL2/SDL.h>
+
+namespace {
+    SDL_AudioDeviceID AudioDevice = 0;
+
+    void AudioCallback(void*, Uint8* stream, int length) {
+        auto* output = reinterpret_cast<std::int16_t*>(stream);
+        const std::size_t frames = static_cast<std::size_t>(length) /
+            (sizeof(std::int16_t) * 2);
+        Engine::Audio::Detail::Mix(output, frames);
+    }
+}
+
+bool Engine::Platform::InitAudio() {
+    SDL_AudioSpec desired{};
+    desired.freq = static_cast<int>(Audio::Detail::OutputSampleRate);
+    desired.format = AUDIO_S16SYS;
+    desired.channels = 2;
+    desired.samples = 1024;
+    desired.callback = AudioCallback;
+
+    SDL_AudioSpec obtained{};
+    AudioDevice = SDL_OpenAudioDevice(nullptr, 0, &desired, &obtained, 0);
+    if (!AudioDevice) {
+        Logger::Warning("Audio output unavailable: %s", SDL_GetError());
+        return false;
+    }
+
+    SDL_PauseAudioDevice(AudioDevice, 0);
+    return true;
+}
+
+void Engine::Platform::ShutdownAudio() {
+    if (AudioDevice) {
+        SDL_CloseAudioDevice(AudioDevice);
+        AudioDevice = 0;
+    }
+}
