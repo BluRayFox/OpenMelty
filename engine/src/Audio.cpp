@@ -20,6 +20,7 @@ namespace {
         double Cursor = 0.0;
         float Volume = 1.0f;
         float Speed = 1.0f;
+        bool Loop = false;
         bool Playing = false;
         bool Loaded = false;
 
@@ -227,7 +228,7 @@ namespace Engine::Audio {
         const double duration = static_cast<double>(sound->FrameCount()) / sound->SampleRate;
         const double clampedTime = std::max(0.0, std::min(static_cast<double>(time), duration));
         sound->Cursor = clampedTime * sound->SampleRate;
-        if (sound->Cursor >= static_cast<double>(sound->FrameCount()))
+        if (sound->Cursor >= static_cast<double>(sound->FrameCount()) && !sound->Loop)
             sound->Playing = false;
     }
 
@@ -250,11 +251,16 @@ void Engine::Audio::Detail::Mix(std::int16_t* output, std::size_t frameCount) {
         for (Sound& sound : Sounds) {
             if (!sound.Loaded || !sound.Playing) continue;
 
-            const std::size_t sourceFrame = static_cast<std::size_t>(sound.Cursor);
-            if (sourceFrame >= sound.FrameCount()) {
-                sound.Playing = false;
-                continue;
+            const std::size_t frameCount = sound.FrameCount();
+            if (sound.Cursor >= static_cast<double>(frameCount)) {
+                if (sound.Loop) {
+                    sound.Cursor = std::fmod(sound.Cursor, static_cast<double>(frameCount));
+                } else {
+                    sound.Playing = false;
+                    continue;
+                }
             }
+            const std::size_t sourceFrame = static_cast<std::size_t>(sound.Cursor);
 
             float sampleLeft;
             float sampleRight;
@@ -271,9 +277,13 @@ void Engine::Audio::Detail::Mix(std::int16_t* output, std::size_t frameCount) {
 
             sound.Cursor += (static_cast<double>(sound.SampleRate) /
                              OutputSampleRate) * sound.Speed;
-            if (sound.Cursor >= sound.FrameCount()) {
-                sound.Cursor = static_cast<double>(sound.FrameCount());
-                sound.Playing = false;
+            if (sound.Cursor >= frameCount) {
+                if (sound.Loop) {
+                    sound.Cursor = std::fmod(sound.Cursor, static_cast<double>(frameCount));
+                } else {
+                    sound.Cursor = static_cast<double>(frameCount);
+                    sound.Playing = false;
+                }
             }
         }
 
