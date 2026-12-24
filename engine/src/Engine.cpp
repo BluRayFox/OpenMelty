@@ -1,6 +1,7 @@
 #include "Core/Logger.h"
 #include "Core/Renderer.h"
 #include "Core/Platform.h"
+#include "Services/Audio.h"
 
 namespace Log = Engine::Logger;
 namespace Render = Engine::Renderer;
@@ -11,8 +12,10 @@ namespace Engine {
 
     void Init() {
         Platform::Init();
+        Audio::Init();
 
         if (!Render::Init()) {
+            Audio::Shutdown();
             Platform::Shutdown();
             return;
         }
@@ -39,6 +42,7 @@ namespace Engine {
     void Shutdown() {
         Running = false;
 
+        Audio::Shutdown();
         Render::Shutdown();
         Platform::Shutdown();
     }
