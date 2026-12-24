@@ -25,7 +25,9 @@ namespace Engine {
             : Type(Type) {}
 
         ~EventBase() {
-            Clear();
+            for (const auto& CurrentSlot : Slots) {
+                CurrentSlot->State->Connected = false;
+            }
         }
 
         EventBase(const EventBase&) = delete;
@@ -70,15 +72,6 @@ namespace Engine {
 
             Processing = false;
             Compact();
-        }
-
-        void Clear() {
-            for (const auto& CurrentSlot : Slots) {
-                CurrentSlot->State->Connected = false;
-            }
-
-            Slots.clear();
-            Queue.clear();
         }
 
     private:
@@ -134,10 +127,6 @@ namespace Engine {
 
         void Process() {
             Base.Process();
-        }
-
-        void Clear() {
-            Base.Clear();
         }
 
     private:
