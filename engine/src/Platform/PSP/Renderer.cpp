@@ -23,6 +23,11 @@ namespace {
 }
 
 bool Engine::Renderer::Init() {
+    // Set the display mode explicitly. The PSPSDK GU samples initialize the
+    // display/debug screen before GU setup; without a mode, GU output may
+    // remain invisible even though the display hardware itself is working.
+    sceDisplaySetMode(0, ScreenWidth, ScreenHeight);
+
     // Allocate all three buffers from the PSP's EDRAM using PSPSDK helpers.
     DrawBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
     DisplayBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
