@@ -24,6 +24,7 @@ namespace Engine::Audio {
 
     void SetVolume(float volume);
     void SetSoundVolume(SoundId sound, float volume);
+    void SetSoundLoop(SoundId sound, bool loop);
 
     void SetSoundSpeed(SoundId sound, float speed);
     void SetSoundTime(SoundId sound, float time);
