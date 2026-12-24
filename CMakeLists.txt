@@ -43,6 +43,7 @@ if(PSP)
         pspge
         pspdisplay
         pspctrl
+        pspaudio
         pspdebug
     )
 
