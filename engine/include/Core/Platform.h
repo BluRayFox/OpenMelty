@@ -9,6 +9,10 @@ namespace Engine {
         bool InitAudio();
         void ShutdownAudio();
 
+        // Serialize access to shared audio mixer state across the audio thread.
+        void LockAudio();
+        void UnlockAudio();
+
         // Poll platform input and update the input state for this frame.
         void UpdateInput();
 
