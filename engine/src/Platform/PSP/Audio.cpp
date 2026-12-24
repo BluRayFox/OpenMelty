@@ -1,5 +1,7 @@
 /*
     PSP audio output using a dedicated kernel thread.
+
+    Temporary diagnostic: generate a tone directly, bypassing the mixer.
 */
 
 #include "Core/AudioMixer.h"
@@ -8,12 +10,14 @@
 #include <pspaudio.h>
 #include <pspkernel.h>
 
+#include <cmath>
 #include <cstdint>
 
 namespace {
     constexpr int AudioFrames = 1024;
     constexpr int AudioPriority = 0x12;
     constexpr int AudioStackSize = 0x4000;
+    constexpr bool TestTone = true;
 
     volatile bool AudioRunning = false;
     SceUID AudioThread = -1;
@@ -21,8 +25,23 @@ namespace {
     alignas(64) std::int16_t AudioBuffer[AudioFrames * 2];
 
     int AudioThreadMain(SceSize, void*) {
+        double phase = 0.0;
+        constexpr double TwoPi = 6.28318530717958647692;
+        constexpr double Step = TwoPi * 440.0 / Engine::Audio::Detail::OutputSampleRate;
+
         while (AudioRunning) {
-            Engine::Audio::Detail::Mix(AudioBuffer, AudioFrames);
+            if constexpr (TestTone) {
+                for (int i = 0; i < AudioFrames; ++i) {
+                    const auto sample = static_cast<std::int16_t>(std::sin(phase) * 7000.0);
+                    AudioBuffer[i * 2] = sample;
+                    AudioBuffer[i * 2 + 1] = sample;
+                    phase += Step;
+                    if (phase >= TwoPi) phase -= TwoPi;
+                }
+            } else {
+                Engine::Audio::Detail::Mix(AudioBuffer, AudioFrames);
+            }
+
             sceAudioOutputBlocking(AudioChannel, PSP_AUDIO_VOLUME_MAX, AudioBuffer);
         }
         return 0;
