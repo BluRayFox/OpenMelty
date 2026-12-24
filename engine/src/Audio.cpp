@@ -4,6 +4,10 @@
 #include "Core/Logger.h"
 #include "Core/Platform.h"
 
+#define MINIMP3_NO_STDIO
+#define MINIMP3_IMPLEMENTATION
+#include "ThirdParty/minimp3_ex.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -55,6 +59,37 @@ namespace {
             data[offset + 1] == static_cast<std::uint8_t>(text[1]) &&
             data[offset + 2] == static_cast<std::uint8_t>(text[2]) &&
             data[offset + 3] == static_cast<std::uint8_t>(text[3]);
+    }
+
+    bool DecodeMp3(const std::vector<std::uint8_t>& bytes, Sound& sound) {
+        if (bytes.empty() ||
+            bytes.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+            return false;
+
+        mp3dec_t decoder;
+        mp3dec_file_info_t info{};
+        const int result = mp3dec_load_buf(
+            &decoder, bytes.data(), bytes.size(), &info, nullptr, nullptr);
+
+        if (result != 0 || !info.buffer || info.samples == 0 ||
+            (info.channels != 1 && info.channels != 2) || info.hz <= 0 ||
+            info.samples % static_cast<std::size_t>(info.channels) != 0) {
+            MINIMP3_FREE(info.buffer);
+            return false;
+        }
+
+        sound.Samples.assign(info.buffer, info.buffer + info.samples);
+        MINIMP3_FREE(info.buffer);
+
+        sound.SampleRate = static_cast<unsigned int>(info.hz);
+        sound.Channels = static_cast<unsigned int>(info.channels);
+        sound.Cursor = 0.0;
+        sound.Volume = 1.0f;
+        sound.Speed = 1.0f;
+        sound.Loop = false;
+        sound.Playing = false;
+        sound.Loaded = true;
+        return true;
     }
 
     bool DecodeWav(const std::vector<std::uint8_t>& bytes, Sound& sound) {
@@ -168,8 +203,12 @@ namespace Engine::Audio {
         }
 
         Sound sound;
-        if (!DecodeWav(bytes, sound)) {
-            Logger::Warning("Audio: unsupported or invalid WAV file '%s'", path);
+        const bool isWav = FourCC(bytes, 0, "RIFF");
+        const bool decoded = isWav
+            ? DecodeWav(bytes, sound)
+            : DecodeMp3(bytes, sound);
+        if (!decoded) {
+            Logger::Warning("Audio: unsupported or invalid audio file '%s'", path);
             return 0;
         }
 
