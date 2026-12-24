@@ -5,6 +5,11 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Without a build type nothing is optimized.
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
 # pspdev
 if(PSP)
     set(PlatformTarget "PSP" CACHE STRING "Target platform" FORCE)
@@ -45,6 +50,7 @@ if(PSP)
         pspctrl
         pspaudio
         pspdebug
+        psppower
     )
 
     create_pbp_file(

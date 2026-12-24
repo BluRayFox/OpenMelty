@@ -59,7 +59,7 @@ namespace {
     std::unordered_map<const Image*, Texture> Textures;
     bool Initialized = false;
 
-    // The GU expects ABGR: red in the lowest byte.
+    // The GU expects ABGR
     std::uint32_t Pack(const Color& color) {
         return (static_cast<std::uint32_t>(color.A) << 24) |
                (static_cast<std::uint32_t>(color.B) << 16) |
@@ -73,7 +73,7 @@ namespace {
         return result;
     }
 
-    // Returns the cached texture, uploading it first if the image is new or changed.
+    // Returns the cached texture, uploading it first if the image is new or changed
     const Texture* GetTexture(const Image& image) {
         Texture& texture = Textures[&image];
         if (texture.Pixels && texture.Source == image.GetPixels() &&
@@ -98,7 +98,7 @@ namespace {
         if (!pixels) return nullptr;
         std::memset(pixels, 0, bytes);
 
-        // Oversized images are shrunk with nearest-neighbour sampling.
+        // Oversized images are shrunk with nearest-neighbour sampling
         const std::uint8_t* source = image.GetPixels();
         for (int y = 0; y < height; ++y) {
             const int sourceY = y * sourceHeight / height;
@@ -110,7 +110,7 @@ namespace {
             }
         }
 
-        // The GPU reads RAM directly, so flush the CPU data cache.
+        // The GPU reads RAM directly so flush the CPU data cache
         sceKernelDcacheWritebackRange(pixels, bytes);
 
         texture = {pixels, source, image.GetWidth(), image.GetHeight(),
@@ -118,7 +118,7 @@ namespace {
         return &texture;
     }
 
-    // Triangle strip order: top-left, top-right, bottom-left, bottom-right.
+    // Triangle strip order: top-left, top-right, bottom-left, bottom-right
     void GetCorners(const Detail::DrawCommand& command, Point (&corners)[4]) {
         const float halfWidth = command.Width * 0.5f;
         const float halfHeight = command.Height * 0.5f;
@@ -175,7 +175,7 @@ namespace {
 } // namespace
 
 bool Init() {
-    // These are VRAM offsets, so the first one is 0. That is not an error.
+    // These are VRAM offsets so the first one is 0
     void* drawBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
     void* displayBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
 
@@ -243,7 +243,7 @@ void PresentFrame() {
     if (Initialized) sceGuSwapBuffers();
 }
 
-// Call between frames, when the GPU is no longer reading the texture.
+// Call between frames, when the GPU is no longer reading the texture
 void ReleaseImage(const Image& image) {
     const auto found = Textures.find(&image);
     if (found == Textures.end()) return;
@@ -266,4 +266,4 @@ void Shutdown() {
     }
 }
 
-} // namespace Engine::Renderer
+}

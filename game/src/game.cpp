@@ -21,7 +21,7 @@ namespace Game {
 
     void Init() {
        Char = Character();
-       test = Engine::Audio::Load("assets/testaudio.mp3");
+       test = Engine::Audio::LoadStream("assets/testaudio.mp3");
        Engine::Audio::Play(test);
     }
 

@@ -13,15 +13,57 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <vector>
 #include <utility>
 
 namespace {
+    constexpr std::size_t StreamChunkFrames = 1152;  // One MP3 frame
+
+    // An MP3 kept compressed in memory and decoded one chunk at a time.
+    struct Stream {
+        std::vector<std::uint8_t> File;     // The decoder points into this
+        mp3dec_ex_t Decoder{};
+        std::vector<std::int16_t> Chunk;
+        std::size_t ChunkStart = 0;         // First frame held in Chunk
+        std::size_t ChunkFrames = 0;        // Valid frames in Chunk
+        std::size_t NextFrame = 0;          // Where the decoder will read next
+
+        Stream() = default;
+        Stream(const Stream&) = delete;
+        Stream& operator=(const Stream&) = delete;
+        ~Stream() { mp3dec_ex_close(&Decoder); }
+
+        // Returns the interleaved samples of one frame, or nullptr on failure.
+        const std::int16_t* Frame(std::size_t frame, unsigned int channels) {
+            if (frame < ChunkStart || frame >= ChunkStart + ChunkFrames) {
+                // Seek only on jumps (loop, rewind); normal playback reads on.
+                const bool sequential = frame >= NextFrame &&
+                                        frame < NextFrame + StreamChunkFrames;
+                if (!sequential) {
+                    if (mp3dec_ex_seek(&Decoder, static_cast<std::uint64_t>(frame) * channels) != 0)
+                        return nullptr;
+                    NextFrame = frame;
+                }
+                do {
+                    ChunkStart = NextFrame;
+                    ChunkFrames = mp3dec_ex_read(&Decoder, Chunk.data(), Chunk.size()) / channels;
+                    NextFrame += ChunkFrames;
+                    if (ChunkFrames == 0) return nullptr;
+                } while (frame >= NextFrame);
+            }
+            return &Chunk[(frame - ChunkStart) * channels];
+        }
+    };
+
     struct Sound {
-        std::vector<std::int16_t> Samples;
+        std::vector<std::int16_t> Samples;  // Fully decoded sounds
+        std::unique_ptr<Stream> Streamed;   // Streamed sounds
+        std::size_t StreamFrames = 0;
         unsigned int SampleRate = 0;
         unsigned int Channels = 0;
-        double Cursor = 0.0;
+        std::uint64_t Cursor = 0;   // Source frame, 32.32 fixed point
+        std::uint64_t Step = 0;     // Cursor advance per output frame
         float Volume = 1.0f;
         float Speed = 1.0f;
         bool Loop = false;
@@ -29,6 +71,7 @@ namespace {
         bool Loaded = false;
 
         std::size_t FrameCount() const {
+            if (Streamed) return StreamFrames;
             return Channels == 0 ? 0 : Samples.size() / Channels;
         }
     };
@@ -83,11 +126,35 @@ namespace {
 
         sound.SampleRate = static_cast<unsigned int>(info.hz);
         sound.Channels = static_cast<unsigned int>(info.channels);
-        sound.Cursor = 0.0;
+        sound.Cursor = 0;
         sound.Volume = 1.0f;
         sound.Speed = 1.0f;
         sound.Loop = false;
         sound.Playing = false;
+        sound.Loaded = true;
+        return true;
+    }
+
+    bool OpenMp3Stream(std::vector<std::uint8_t>& bytes, Sound& sound) {
+        if (bytes.empty()) return false;
+
+        auto stream = std::make_unique<Stream>();
+        stream->File.swap(bytes);
+        if (mp3dec_ex_open_buf(&stream->Decoder, stream->File.data(),
+                               stream->File.size(), MP3D_SEEK_TO_SAMPLE) != 0)
+            return false;
+
+        const int channels = stream->Decoder.info.channels;
+        const int rate = stream->Decoder.info.hz;
+        if ((channels != 1 && channels != 2) || rate <= 0 ||
+            stream->Decoder.samples < static_cast<std::uint64_t>(channels))
+            return false;
+
+        stream->Chunk.resize(StreamChunkFrames * channels);
+        sound.StreamFrames = static_cast<std::size_t>(stream->Decoder.samples / channels);
+        sound.SampleRate = static_cast<unsigned int>(rate);
+        sound.Channels = static_cast<unsigned int>(channels);
+        sound.Streamed = std::move(stream);
         sound.Loaded = true;
         return true;
     }
@@ -151,12 +218,29 @@ namespace {
 
         sound.SampleRate = sampleRate;
         sound.Channels = channels;
-        sound.Cursor = 0.0;
+        sound.Cursor = 0;
         sound.Volume = 1.0f;
         sound.Speed = 1.0f;
         sound.Playing = false;
         sound.Loaded = true;
         return true;
+    }
+
+    constexpr double CursorOne = 4294967296.0;  // 1.0 in 32.32
+
+    void UpdateStep(Sound& sound) {
+        sound.Step = static_cast<std::uint64_t>(
+            static_cast<double>(sound.SampleRate) * sound.Speed /
+            Engine::Audio::Detail::OutputSampleRate * CursorOne);
+    }
+
+    // Takes ownership of a loaded sound and returns its ID.
+    Engine::Audio::SoundId AddSound(Sound&& sound) {
+        UpdateStep(sound);
+        Lock guard;
+        if (Sounds.size() >= std::numeric_limits<Engine::Audio::SoundId>::max() - 1) return 0;
+        Sounds.push_back(std::move(sound));
+        return static_cast<Engine::Audio::SoundId>(Sounds.size());
     }
 
     Sound* FindSound(Engine::Audio::SoundId id) {
@@ -220,10 +304,24 @@ namespace Engine::Audio {
             return 0;
         }
 
-        Lock guard;
-        if (Sounds.size() >= std::numeric_limits<SoundId>::max() - 1) return 0;
-        Sounds.push_back(std::move(sound));
-        return static_cast<SoundId>(Sounds.size());
+        return AddSound(std::move(sound));
+    }
+
+    SoundId LoadStream(const char* path) {
+        if (!path || !*path) return 0;
+
+        std::vector<std::uint8_t> bytes;
+        if (!FileSystem::ReadFile(path, bytes)) {
+            Logger::Warning("Audio: failed to read '%s'", path);
+            return 0;
+        }
+
+        Sound sound;
+        if (!OpenMp3Stream(bytes, sound)) {
+            Logger::Warning("Audio: cannot stream '%s' (MP3 only)", path);
+            return 0;
+        }
+        return AddSound(std::move(sound));
     }
 
     void Unload(SoundId id) {
@@ -234,13 +332,14 @@ namespace Engine::Audio {
         sound->Loaded = false;
         sound->Samples.clear();
         sound->Samples.shrink_to_fit();
+        sound->Streamed.reset();
     }
 
     void Play(SoundId id) {
         Lock guard;
         Sound* sound = FindSound(id);
         if (!sound) return;
-        sound->Cursor = 0.0;
+        sound->Cursor = 0;
         sound->Playing = true;
     }
 
@@ -272,6 +371,7 @@ namespace Engine::Audio {
         Sound* sound = FindSound(id);
         if (!sound || !std::isfinite(speed)) return;
         sound->Speed = std::max(0.05f, std::min(speed, 4.0f));
+        UpdateStep(*sound);
     }
 
     void SetSoundTime(SoundId id, float time) {
@@ -280,8 +380,9 @@ namespace Engine::Audio {
         if (!sound || !std::isfinite(time)) return;
         const double duration = static_cast<double>(sound->FrameCount()) / sound->SampleRate;
         const double clampedTime = std::max(0.0, std::min(static_cast<double>(time), duration));
-        sound->Cursor = clampedTime * sound->SampleRate;
-        if (sound->Cursor >= static_cast<double>(sound->FrameCount()) && !sound->Loop)
+        const double frame = clampedTime * sound->SampleRate;
+        sound->Cursor = static_cast<std::uint64_t>(frame * CursorOne);
+        if (frame >= static_cast<double>(sound->FrameCount()) && !sound->Loop)
             sound->Playing = false;
     }
 
@@ -289,7 +390,7 @@ namespace Engine::Audio {
         Lock guard;
         Sound* sound = FindSound(id);
         if (!sound) return 0.0f;
-        return static_cast<float>(sound->Cursor / sound->SampleRate);
+        return static_cast<float>(sound->Cursor / CursorOne / sound->SampleRate);
     }
 }
 
@@ -304,37 +405,38 @@ void Engine::Audio::Detail::Mix(std::int16_t* output, std::size_t frameCount) {
         for (Sound& sound : Sounds) {
             if (!sound.Loaded || !sound.Playing) continue;
 
-            const std::size_t frameCount = sound.FrameCount();
-            if (sound.Cursor >= static_cast<double>(frameCount)) {
+            const std::uint64_t length = static_cast<std::uint64_t>(sound.FrameCount()) << 32;
+            if (sound.Cursor >= length) {
                 if (sound.Loop) {
-                    sound.Cursor = std::fmod(sound.Cursor, static_cast<double>(frameCount));
+                    sound.Cursor %= length;
                 } else {
                     sound.Playing = false;
                     continue;
                 }
             }
-            const std::size_t sourceFrame = static_cast<std::size_t>(sound.Cursor);
+            const std::size_t sourceFrame = static_cast<std::size_t>(sound.Cursor >> 32);
 
-            float sampleLeft;
-            float sampleRight;
-            if (sound.Channels == 1) {
-                sampleLeft = sampleRight = sound.Samples[sourceFrame];
-            } else {
-                sampleLeft = sound.Samples[sourceFrame * 2];
-                sampleRight = sound.Samples[sourceFrame * 2 + 1];
+            const std::int16_t* source = sound.Streamed
+                ? sound.Streamed->Frame(sourceFrame, sound.Channels)
+                : &sound.Samples[sourceFrame * sound.Channels];
+            if (!source) {
+                sound.Playing = false;
+                continue;
             }
+
+            const float sampleLeft = source[0];
+            const float sampleRight = source[sound.Channels - 1];
 
             const float gain = sound.Volume * MasterVolume;
             left += sampleLeft * gain;
             right += sampleRight * gain;
 
-            sound.Cursor += (static_cast<double>(sound.SampleRate) /
-                             OutputSampleRate) * sound.Speed;
-            if (sound.Cursor >= frameCount) {
+            sound.Cursor += sound.Step;
+            if (sound.Cursor >= length) {
                 if (sound.Loop) {
-                    sound.Cursor = std::fmod(sound.Cursor, static_cast<double>(frameCount));
+                    sound.Cursor %= length;
                 } else {
-                    sound.Cursor = static_cast<double>(frameCount);
+                    sound.Cursor = length;
                     sound.Playing = false;
                 }
             }

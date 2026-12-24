@@ -16,7 +16,10 @@ namespace Engine::Audio {
     bool IsInitialized();
 
     // Returns 0 when the file cannot be loaded.
+    // Load decodes the whole file into memory: use it for short effects.
     SoundId Load(const char* path);
+    // LoadStream decodes while playing (MP3 only): use it for music.
+    SoundId LoadStream(const char* path);
     void Unload(SoundId sound);
 
     // Play restarts the sound from the beginning.

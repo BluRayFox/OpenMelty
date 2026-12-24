@@ -9,6 +9,7 @@
 #include <pspdisplay.h>
 #include <pspdebug.h>
 #include <pspctrl.h>
+#include <psppower.h>
 
 #include <array>
 #include <cstddef>
@@ -39,7 +40,7 @@ namespace {
             sceKernelRegisterExitCallback(callback);
         }
 
-        // Sleep while remaining able to receive system callbacks.
+        // Sleep
         sceKernelSleepThreadCB();
         return 0;
     }
@@ -70,8 +71,10 @@ bool Engine::Input::IsDown(Engine::Input::Key key) {
 }
 
 void Engine::Platform::Init() {
-    // Initialize the display before starting other platform subsystems or threads.
+    // Initialize the display
     pspDebugScreenInit();
+    // Run at full speed
+    scePowerSetClockFrequency(333, 333, 166);
     ExitRequested = 0;
     AudioMutex = sceKernelCreateSema("OpenMelty Audio Mutex", 0, 1, 1, nullptr);
     sceCtrlSetSamplingCycle(0);
@@ -98,7 +101,7 @@ void Engine::Platform::UpdateInput() {
     SetKeyDown(Key::DPadLeft, (pad.Buttons & PSP_CTRL_LEFT) != 0);
     SetKeyDown(Key::DPadRight, (pad.Buttons & PSP_CTRL_RIGHT) != 0);
 
-    // The PSP has no separate L2/R2 buttons; its shoulder triggers map to L1/R1.
+    // The PSP has no separate L2/R2 buttons
 }
 
 bool Engine::Platform::ShouldQuit() {

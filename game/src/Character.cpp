@@ -29,23 +29,23 @@ void Character::Update(float dt){
     if (this->Health > this->MaxHealth)
         this->Health = this->MaxHealth;
 
-    // Add vel based on move dir
+    // Add veloc based on move dir
     if (Engine::Input::IsDown(Key::DPadUp) || Engine::Input::IsDown(Key::W) )
-        this->Velocity += Vec2(0, -10);
+        this->Velocity += Vec2(0, -50);
 
     if (Engine::Input::IsDown(Key::DPadRight) || Engine::Input::IsDown(Key::D) )
-        this->Velocity += Vec2(10, 0);
+        this->Velocity += Vec2(50, 0);
 
     if (Engine::Input::IsDown(Key::DPadDown) || Engine::Input::IsDown(Key::S) )
-        this->Velocity += Vec2(0, 10);
+        this->Velocity += Vec2(0, 50);
 
     if (Engine::Input::IsDown(Key::DPadLeft) || Engine::Input::IsDown(Key::A) )
-        this->Velocity += Vec2(-10, 0);
+        this->Velocity += Vec2(-50, 0);
 
-    // Apply Vel
+    // Apply Veloc
     this->Position += (this->Velocity * dt);
 
-    // clear vel
+    // Clear veloc
     this->Velocity *= 0;
 };
 
