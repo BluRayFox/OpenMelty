@@ -7,6 +7,7 @@
 
 #include <pspkernel.h>
 #include <pspdisplay.h>
+#include <pspdebug.h>
 #include <pspctrl.h>
 
 #include <array>
@@ -69,6 +70,8 @@ bool Engine::Input::IsDown(Engine::Input::Key key) {
 }
 
 void Engine::Platform::Init() {
+    // Initialize the display before starting other platform subsystems or threads.
+    pspDebugScreenInit();
     ExitRequested = 0;
     AudioMutex = sceKernelCreateSema("OpenMelty Audio Mutex", 0, 1, 1, nullptr);
     sceCtrlSetSamplingCycle(0);
