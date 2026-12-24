@@ -30,7 +30,7 @@ namespace {
 }
 
 bool Engine::Platform::InitAudio() {
-    AudioChannel = sceAudioChReserve(PSP_AUDIO_CHANNEL_AUTO, AudioFrames,
+    AudioChannel = sceAudioChReserve(PSP_AUDIO_NEXT_CHANNEL, AudioFrames,
                                      PSP_AUDIO_FORMAT_STEREO);
     if (AudioChannel < 0) return false;
 
