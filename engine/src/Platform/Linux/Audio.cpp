@@ -3,6 +3,7 @@
 */
 
 #include "Core/AudioMixer.h"
+#include "Core/Platform.h"
 #include "Core/Logger.h"
 
 #include <SDL2/SDL.h>
@@ -19,8 +20,13 @@ namespace {
 }
 
 bool Engine::Platform::InitAudio() {
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
+        Logger::Warning("Audio subsystem unavailable: %s", SDL_GetError());
+        return false;
+    }
+
     SDL_AudioSpec desired{};
-    desired.freq = static_cast<int>(Audio::Detail::OutputSampleRate);
+    desired.freq = static_cast<int>(Engine::Audio::Detail::OutputSampleRate);
     desired.format = AUDIO_S16SYS;
     desired.channels = 2;
     desired.samples = 1024;
@@ -30,6 +36,7 @@ bool Engine::Platform::InitAudio() {
     AudioDevice = SDL_OpenAudioDevice(nullptr, 0, &desired, &obtained, 0);
     if (!AudioDevice) {
         Logger::Warning("Audio output unavailable: %s", SDL_GetError());
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
         return false;
     }
 
@@ -41,5 +48,6 @@ void Engine::Platform::ShutdownAudio() {
     if (AudioDevice) {
         SDL_CloseAudioDevice(AudioDevice);
         AudioDevice = 0;
+        SDL_QuitSubSystem(SDL_INIT_AUDIO);
     }
 }
