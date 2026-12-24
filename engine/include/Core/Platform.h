@@ -5,6 +5,9 @@ namespace Engine {
         // Initialize platform-specific systems.
         void Init();
 
+        // Poll platform input and update the input state for this frame.
+        void UpdateInput();
+
         // Returns true when the platform requests the application to quit.
         bool ShouldQuit();
 
