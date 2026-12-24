@@ -205,8 +205,9 @@ bool Engine::Renderer::Init() {
 
 void Engine::Renderer::BeginFrame() {
     sceGuStart(GU_DIRECT, DisplayList);
-    const Color clear = Detail::GetClearColor();
-    sceGuClearColor(PackColor(clear));
+    // Temporary diagnostic: a bright green clear makes framebuffer output
+    // unmistakable, independently of game assets and queued draw commands.
+    sceGuClearColor(0xFF00FF00);
     sceGuClear(GU_COLOR_BUFFER_BIT);
 }
 
