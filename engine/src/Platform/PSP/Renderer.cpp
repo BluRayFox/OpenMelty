@@ -1,24 +1,39 @@
 /*
     Temporary PSP display diagnostic using the PSPSDK debug screen.
-    This intentionally bypasses the GU renderer and all engine draw commands.
+    Initialize before main() and before any engine subsystem starts.
 */
 
 #include "Core/Renderer.h"
 
 #include <pspdebug.h>
+#include <pspdisplay.h>
+
+namespace {
+    __attribute__((constructor))
+    void InitializeDebugDisplay() {
+        pspDebugScreenInit();
+        pspDebugScreenSetBackColor(0x0000AA00);
+        pspDebugScreenSetTextColor(0x00FFFFFF);
+        pspDebugScreenClear();
+        pspDebugScreenPrintf("OpenMelty PSP display diagnostic\n");
+        pspDebugScreenPrintf("\n");
+        pspDebugScreenPrintf("Initialized before main().\n");
+        pspDebugScreenPrintf("No GU renderer or audio subsystem yet.\n");
+    }
+}
 
 bool Engine::Renderer::Init() {
+    // Reassert the LCD mode and framebuffer after engine startup.
+    sceDisplaySetMode(PSP_DISPLAY_MODE_LCD, 480, 272);
     pspDebugScreenInit();
     pspDebugScreenSetBackColor(0x0000AA00);
     pspDebugScreenSetTextColor(0x00FFFFFF);
     pspDebugScreenClear();
     pspDebugScreenPrintf("OpenMelty PSP display diagnostic\n");
     pspDebugScreenPrintf("\n");
-    pspDebugScreenPrintf("If you can read this, the PSP display\n");
-    pspDebugScreenPrintf("and framebuffer are working.\n");
-    pspDebugScreenPrintf("\n");
-    pspDebugScreenPrintf("The problem is in GU initialization or\n");
-    pspDebugScreenPrintf("the engine's GU rendering path.\n");
+    pspDebugScreenPrintf("Pre-main and engine initialization ran.\n");
+    pspDebugScreenPrintf("If this remains visible, display works.\n");
+    sceDisplayWaitVblankStart();
     return true;
 }
 
