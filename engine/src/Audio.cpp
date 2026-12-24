@@ -1,0 +1,281 @@
+#include "Services/Audio.h"
+#include "Core/AudioMixer.h"
+#include "Core/FileSystem.h"
+#include "Core/Logger.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <vector>
+
+namespace {
+    struct Sound {
+        std::vector<std::int16_t> Samples;
+        unsigned int SampleRate = 0;
+        unsigned int Channels = 0;
+        double Cursor = 0.0;
+        float Volume = 1.0f;
+        float Speed = 1.0f;
+        bool Playing = false;
+        bool Loaded = false;
+
+        std::size_t FrameCount() const {
+            return Channels == 0 ? 0 : Samples.size() / Channels;
+        }
+    };
+
+    std::vector<Sound> Sounds;
+    float MasterVolume = 1.0f;
+    std::atomic_flag AudioLock = ATOMIC_FLAG_INIT;
+
+    class Lock {
+    public:
+        Lock() {
+            while (AudioLock.test_and_set(std::memory_order acquire)) {}
+        }
+        ~Lock() { AudioLock.clear(std::memory_order release); }
+    };
+
+    std::uint16_t ReadU16(const std::vector<std::uint8_t>& data, std::size_t offset) {
+        return static_cast<std::uint16_t>(data[offset]) |
+               (static_cast<std::uint16_t>(data[offset + 1]) << 8);
+    }
+
+    std::uint32_t ReadU32(const std::vector<std::uint8_t>& data, std::size_t offset) {
+        return static_cast<std::uint32_t>(data[offset]) |
+               (static_cast<std::uint32_t>(data[offset + 1]) << 8) |
+               (static_cast<std::uint32_t>(data[offset + 2]) << 16) |
+               (static_cast<std::uint32_t>(data[offset + 3]) << 24);
+    }
+
+    bool FourCC(const std::vector<std::uint8_t>& data, std::size_t offset, const char* text) {
+        return offset + 4 <= data.size() &&
+            data[offset] == static_cast<std::uint8_t>(text[0]) &&
+            data[offset + 1] == static_cast<std::uint8_t>(text[1]) &&
+            data[offset + 2] == static_cast<std::uint8_t>(text[2]) &&
+            data[offset + 3] == static_cast<std::uint8_t>(text[3]);
+    }
+
+    bool DecodeWav(const std::vector<std::uint8_t>& bytes, Sound& sound) {
+        if (bytes.size() < 12 || !FourCC(bytes, 0, "RIFF") ||
+            !FourCC(bytes, 8, "WAVE")) return false;
+
+        bool haveFormat = false;
+        bool haveData = false;
+        std::uint16_t format = 0;
+        std::uint16_t channels = 0;
+        std::uint16_t bitsPerSample = 0;
+        std::uint32_t sampleRate = 0;
+        std::size_t dataOffset = 0;
+        std::size_t dataSize = 0;
+
+        for (std::size_t offset = 12; offset + 8 <= bytes.size();) {
+            const std::uint32_t chunkSize = ReadU32(bytes, offset + 4);
+            const std::size_t chunkStart = offset + 8;
+            if (chunkSize > bytes.size() - chunkStart) return false;
+
+            if (FourCC(bytes, offset, "fmt ")) {
+                if (chunkSize < 16) return false;
+                format = ReadU16(bytes, chunkStart);
+                channels = ReadU16(bytes, chunkStart + 2);
+                sampleRate = ReadU32(bytes, chunkStart + 4);
+                bitsPerSample = ReadU16(bytes, chunkStart + 14);
+                haveFormat = true;
+            } else if (FourCC(bytes, offset, "data") && !haveData) {
+                dataOffset = chunkStart;
+                dataSize = chunkSize;
+                haveData = true;
+            }
+
+            const std::size_t paddedSize = static_cast<std::size_t>(chunkSize) + (chunkSize & 1u);
+            if (paddedSize > bytes.size() - chunkStart) break;
+            offset = chunkStart + paddedSize;
+        }
+
+        if (!haveFormat || !haveData || format != 1 ||
+            (channels != 1 && channels != 2) ||
+            (bitsPerSample != 8 && bitsPerSample != 16) ||
+            sampleRate == 0) return false;
+
+        const std::size_t bytesPerSample = bitsPerSample / 8;
+        const std::size_t frameBytes = bytesPerSample * channels;
+        if (frameBytes == 0 || dataSize < frameBytes) return false;
+        const std::size_t sampleCount = dataSize / bytesPerSample;
+        sound.Samples.resize(sampleCount);
+
+        for (std::size_t i = 0; i < sampleCount; ++i) {
+            const std::size_t position = dataOffset + i * bytesPerSample;
+            if (bitsPerSample == 8) {
+                sound.Samples[i] = static_cast<std::int16_t>(
+                    (static_cast<int>(bytes[position]) - 128) << 8);
+            } else {
+                sound.Samples[i] = static_cast<std::int16_t>(ReadU16(bytes, position));
+            }
+        }
+
+        sound.SampleRate = sampleRate;
+        sound.Channels = channels;
+        sound.Cursor = 0.0;
+        sound.Volume = 1.0f;
+        sound.Speed = 1.0f;
+        sound.Playing = false;
+        sound.Loaded = true;
+        return true;
+    }
+
+    Sound* FindSound(Engine::Audio::SoundId id) {
+        if (id == 0 || static_cast<std::size_t>(id) > Sounds.size()) return nullptr;
+        Sound& sound = Sounds[id - 1];
+        return sound.Loaded ? &sound : nullptr;
+    }
+
+    float ClampVolume(float value) {
+        if (!std::isfinite(value)) return 0.0f;
+        return std::max(0.0f, std::min(value, 1.0f));
+    }
+
+    std::int16_t ToSample(float value) {
+        value = std::max(-32768.0f, std::min(value, 32767.0f));
+        return static_cast<std::int16_t>(value);
+    }
+}
+
+namespace Engine::Audio {
+    bool Init() {
+        return true;
+    }
+
+    void Shutdown() {
+        Lock guard;
+        for (Sound& sound : Sounds) {
+            sound.Playing = false;
+            sound.Loaded = false;
+            sound.Samples.clear();
+        }
+        Sounds.clear();
+        MasterVolume = 1.0f;
+    }
+
+    SoundId Load(const char* path) {
+        if (!path || !*path) return 0;
+
+        std::vector<std::uint8_t> bytes;
+        if (!FileSystem::ReadFile(path, bytes)) {
+            Logger::Warning("Audio: failed to read '%s'", path);
+            return 0;
+        }
+
+        Sound sound;
+        if (!DecodeWav(bytes, sound)) {
+            Logger::Warning("Audio: unsupported or invalid WAV file '%s'", path);
+            return 0;
+        }
+
+        Lock guard;
+        if (Sounds.size() >= std::numeric_limits<SoundId>::max() - 1) return 0;
+        Sounds.push_back(std::move(sound));
+        return static_cast<SoundId>(Sounds.size());
+    }
+
+    void Unload(SoundId id) {
+        Lock guard;
+        Sound* sound = FindSound(id);
+        if (!sound) return;
+        sound->Playing = false;
+        sound->Loaded = false;
+        sound->Samples.clear();
+        sound->Samples.shrink_to_fit();
+    }
+
+    void Play(SoundId id) {
+        Lock guard;
+        Sound* sound = FindSound(id);
+        if (!sound) return;
+        sound->Cursor = 0.0;
+        sound->Playing = true;
+    }
+
+    void Stop(SoundId id) {
+        Lock guard;
+        Sound* sound = FindSound(id);
+        if (sound) sound->Playing = false;
+    }
+
+    void SetVolume(float volume) {
+        Lock guard;
+        MasterVolume = ClampVolume(volume);
+    }
+
+    void SetSoundVolume(SoundId id, float volume) {
+        Lock guard;
+        Sound* sound = FindSound(id);
+        if (sound) sound->Volume = ClampVolume(volume);
+    }
+
+    void SetSoundSpeed(SoundId id, float speed) {
+        Lock guard;
+        Sound* sound = FindSound(id);
+        if (!sound || !std::isfinite(speed)) return;
+        sound->Speed = std::max(0.05f, std::min(speed, 4.0f));
+    }
+
+    void SetSoundTime(SoundId id, float time) {
+        Lock guard;
+        Sound* sound = FindSound(id);
+        if (!sound || !std::isfinite(time)) return;
+        const double duration = static_cast<double>(sound->FrameCount()) / sound->SampleRate;
+        sound->Cursor = std::max(0.0, std::min(static_cast<double>(time), duration));
+        if (sound->Cursor >= static_cast<double>(sound->FrameCount()))
+            sound->Playing = false;
+    }
+
+    float GetSoundTime(SoundId id) {
+        Lock guard;
+        Sound* sound = FindSound(id);
+        if (!sound) return 0.0f;
+        return static_cast<float>(sound->Cursor / sound->SampleRate);
+    }
+}
+
+void Engine::Audio::Detail::Mix(std::int16_t* output, std::size_t frameCount) {
+    if (!output) return;
+    Lock guard;
+
+    for (std::size_t frame = 0; frame < frameCount; ++frame) {
+        float left = 0.0f;
+        float right = 0.0f;
+
+        for (Sound& sound : Sounds) {
+            if (!sound.Loaded || !sound.Playing) continue;
+
+            const std::size_t sourceFrame = static_cast<std::size_t>(sound.Cursor);
+            if (sourceFrame >= sound.FrameCount()) {
+                sound.Playing = false;
+                continue;
+            }
+
+            float sampleLeft;
+            float sampleRight;
+            if (sound.Channels == 1) {
+                sampleLeft = sampleRight = sound.Samples[sourceFrame];
+            } else {
+                sampleLeft = sound.Samples[sourceFrame * 2];
+                sampleRight = sound.Samples[sourceFrame * 2 + 1];
+            }
+
+            const float gain = sound.Volume * MasterVolume;
+            left += sampleLeft * gain;
+            right += sampleRight * gain;
+
+            sound.Cursor += (static_cast<double>(sound.SampleRate) /
+                             OutputSampleRate) * sound.Speed;
+            if (sound.Cursor >= sound.FrameCount()) sound.Playing = false;
+        }
+
+        output[frame * 2] = ToSample(left);
+        output[frame * 2 + 1] = ToSample(right);
+    }
+}
