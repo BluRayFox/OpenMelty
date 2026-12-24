@@ -165,6 +165,12 @@ namespace {
         }
 
         sceGuEnable(GU_TEXTURE_2D);
+
+        const int filter = command.ImageData->Filter == ImageFilter::Nearest
+            ? GU_NEAREST
+            : GU_LINEAR;
+        sceGuTexFilter(filter, filter);
+
         sceGuTexImage(0, texture->StorageWidth, texture->StorageHeight,
                       texture->StorageWidth, texture->Pixels);
         sceGuTexFlush();
