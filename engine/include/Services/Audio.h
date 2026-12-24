@@ -1,7 +1,7 @@
 /*
     Audio service.
 
-    Supported files: uncompressed PCM WAV (8-bit or 16-bit, mono or stereo).
+    Supported files: PCM WAV (8-bit or 16-bit, mono or stereo) and MP3.
     Volume is in the range [0, 1]. Playback speed is clamped to [0.05, 4].
     Sound time values are expressed in seconds.
 */
