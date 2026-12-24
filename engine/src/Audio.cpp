@@ -225,7 +225,8 @@ namespace Engine::Audio {
         Sound* sound = FindSound(id);
         if (!sound || !std::isfinite(time)) return;
         const double duration = static_cast<double>(sound->FrameCount()) / sound->SampleRate;
-        sound->Cursor = std::max(0.0, std::min(static_cast<double>(time), duration));
+        const double clampedTime = std::max(0.0, std::min(static_cast<double>(time), duration));
+        sound->Cursor = clampedTime * sound->SampleRate;
         if (sound->Cursor >= static_cast<double>(sound->FrameCount()))
             sound->Playing = false;
     }
@@ -270,7 +271,10 @@ void Engine::Audio::Detail::Mix(std::int16_t* output, std::size_t frameCount) {
 
             sound.Cursor += (static_cast<double>(sound.SampleRate) /
                              OutputSampleRate) * sound.Speed;
-            if (sound.Cursor >= sound.FrameCount()) sound.Playing = false;
+            if (sound.Cursor >= sound.FrameCount()) {
+                sound.Cursor = static_cast<double>(sound.FrameCount());
+                sound.Playing = false;
+            }
         }
 
         output[frame * 2] = ToSample(left);
