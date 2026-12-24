@@ -185,12 +185,13 @@ namespace {
 }
 
 bool Engine::Renderer::Init() {
+    // Explicitly configure the LCD mode before initializing the GU.
+    sceDisplaySetMode(PSP_DISPLAY_MODE_LCD, ScreenWidth, ScreenHeight);
     sceGuInit();
     sceGuStart(GU_DIRECT, DisplayList);
-    // Diagnostic single-buffer mode: render directly into the displayed
-    // framebuffer so buffer swapping cannot hide otherwise valid output.
+    // Two 8888 framebuffers: draw at EDRAM offset 0, display at 512*272*4.
     sceGuDrawBuffer(GU_PSM_8888, (void*)0, BufferWidth);
-    sceGuDispBuffer(ScreenWidth, ScreenHeight, (void*)0, BufferWidth);
+    sceGuDispBuffer(ScreenWidth, ScreenHeight, (void*)0x88000, BufferWidth);
     sceGuOffset(2048 - (ScreenWidth / 2), 2048 - (ScreenHeight / 2));
     sceGuViewport(2048, 2048, ScreenWidth, ScreenHeight);
     sceGuScissor(0, 0, ScreenWidth, ScreenHeight);
@@ -199,7 +200,7 @@ bool Engine::Renderer::Init() {
     sceGuDisable(GU_DEPTH_TEST);
     sceGuShadeModel(GU_SMOOTH);
     sceGuFinish();
-    sceGuSync(0, 0);
+    sceGuSync(GU_SYNC_FINISH, GU_SYNC_WHAT_DONE);
     sceDisplayWaitVblankStart();
     sceGuDisplay(GU_TRUE);
     return true;
@@ -241,7 +242,7 @@ void Engine::Renderer::FinishFrame() {
 }
 
 void Engine::Renderer::PresentFrame() {
-    // Intentionally disabled while testing direct single-buffer output.
+    sceGuSwapBuffers();
 }
 
 void Engine::Renderer::Shutdown() {
