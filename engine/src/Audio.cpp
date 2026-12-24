@@ -214,6 +214,12 @@ namespace Engine::Audio {
         if (sound) sound->Volume = ClampVolume(volume);
     }
 
+    void SetSoundLoop(SoundId id, bool loop) {
+        Lock guard;
+        Sound* sound = FindSound(id);
+        if (sound) sound->Loop = loop;
+    }
+
     void SetSoundSpeed(SoundId id, float speed) {
         Lock guard;
         Sound* sound = FindSound(id);
