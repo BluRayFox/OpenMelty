@@ -8,6 +8,7 @@
 
 #include <pspgu.h>
 #include <pspdisplay.h>
+#include <pspdebug.h>
 
 namespace {
     constexpr int ScreenWidth = 480;
@@ -23,10 +24,9 @@ namespace {
 }
 
 bool Engine::Renderer::Init() {
-    // Set the display mode explicitly. The PSPSDK GU samples initialize the
-    // display/debug screen before GU setup; without a mode, GU output may
-    // remain invisible even though the display hardware itself is working.
-    sceDisplaySetMode(0, ScreenWidth, ScreenHeight);
+    // Match the PSPSDK GU sample's initialization order. Its debug-screen
+    // initialization establishes the display before GU takes over output.
+    pspDebugScreenInit();
 
     // Allocate all three buffers from the PSP's EDRAM using PSPSDK helpers.
     DrawBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
