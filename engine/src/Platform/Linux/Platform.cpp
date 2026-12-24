@@ -120,7 +120,7 @@ namespace {
     }
 }
 
-bool Engine::Input::IsDown(Key key) {
+bool Engine::Input::IsDown(Engine::Input::Key key) {
     const auto index = static_cast<std::size_t>(key);
     return index < KeyStates.size() && KeyStates[index];
 }
