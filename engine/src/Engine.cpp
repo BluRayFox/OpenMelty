@@ -12,7 +12,9 @@ namespace Engine {
 
     void Init() {
         Platform::Init();
-        Audio::Init();
+        if (!Audio::Init()) {
+            Log::Warning("Audio initialization failed.");
+        }
 
         if (!Render::Init()) {
             Audio::Shutdown();
