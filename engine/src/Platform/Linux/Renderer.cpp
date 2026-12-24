@@ -81,6 +81,13 @@ namespace {
         const Engine::Image& image = *command.ImageData;
         if (!image.IsLoaded()) return;
         glBindTexture(GL_TEXTURE_2D, GetTexture(image));
+
+        const GLint filter = image.Filter == Engine::ImageFilter::Nearest
+            ? GL_NEAREST
+            : GL_LINEAR;
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+
         glEnable(GL_TEXTURE_2D);
         SetColor(command.Tint);
 
