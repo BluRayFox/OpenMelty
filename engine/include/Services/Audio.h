@@ -13,6 +13,7 @@ namespace Engine::Audio {
 
     bool Init();
     void Shutdown();
+    bool IsInitialized();
 
     // Returns 0 when the file cannot be loaded.
     SoundId Load(const char* path);
