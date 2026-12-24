@@ -36,14 +36,11 @@ namespace Engine {
         EventBase& operator=(EventBase&&) = delete;
 
         Connection Connect(std::function<void(Args...)> Callback) {
-            if (!Callback) {
-                return {};
-            }
+            return Add(std::move(Callback), false);
+        }
 
-            auto State = std::make_shared<Detail::ConnectionState>();
-            auto NewSlot = std::make_shared<Slot>(Slot{State, std::move(Callback)});
-            Slots.push_back(NewSlot);
-            return Connection(State);
+        Connection Once(std::function<void(Args...)> Callback) {
+            return Add(std::move(Callback), true);
         }
 
         void Fire(Args... Arguments) {
@@ -78,9 +75,23 @@ namespace Engine {
         struct Slot {
             std::shared_ptr<Detail::ConnectionState> State;
             std::function<void(Args...)> Callback;
+            bool Once = false;
         };
 
         using Invocation = std::tuple<std::decay_t<Args>...>;
+
+        Connection Add(std::function<void(Args...)> Callback, bool OnceOnly) {
+            if (!Callback) {
+                return {};
+            }
+
+            auto State = std::make_shared<Detail::ConnectionState>();
+            auto NewSlot = std::make_shared<Slot>(
+                Slot{State, std::move(Callback), OnceOnly}
+            );
+            Slots.push_back(NewSlot);
+            return Connection(State);
+        }
 
         void Dispatch(Args... Arguments) {
             // Snapshotting prevents newly connected callbacks from running
@@ -88,9 +99,17 @@ namespace Engine {
             const auto Snapshot = Slots;
 
             for (const auto& CurrentSlot : Snapshot) {
-                if (CurrentSlot->State->Connected) {
-                    CurrentSlot->Callback(Arguments...);
+                if (!CurrentSlot->State->Connected) {
+                    continue;
                 }
+
+                // Disconnect before invoking so recursive Fire() cannot
+                // invoke a one-shot callback more than once.
+                if (CurrentSlot->Once) {
+                    CurrentSlot->State->Connected = false;
+                }
+
+                CurrentSlot->Callback(Arguments...);
             }
 
             Compact();
@@ -121,6 +140,10 @@ namespace Engine {
             return Base.Connect(std::move(Callback));
         }
 
+        Connection Once(std::function<void(Args...)> Callback) {
+            return Base.Once(std::move(Callback));
+        }
+
         void Fire(Args... Arguments) {
             Base.Fire(std::move(Arguments)...);
         }
@@ -144,6 +167,10 @@ namespace Engine {
 
         Connection Connect(std::function<void(Args...)> Callback) {
             return Base.Connect(std::move(Callback));
+        }
+
+        Connection Once(std::function<void(Args...)> Callback) {
+            return Base.Once(std::move(Callback));
         }
 
     private:
