@@ -8,7 +8,6 @@
 
 #include <pspgu.h>
 #include <pspdisplay.h>
-#include <pspdebug.h>
 
 namespace {
     constexpr int ScreenWidth = 480;
@@ -24,10 +23,6 @@ namespace {
 }
 
 bool Engine::Renderer::Init() {
-    // Match the PSPSDK GU sample's initialization order. Its debug-screen
-    // initialization establishes the display before GU takes over output.
-    pspDebugScreenInit();
-
     // Allocate all three buffers from the PSP's EDRAM using PSPSDK helpers.
     DrawBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
     DisplayBuffer = guGetStaticVramBuffer(BufferWidth, ScreenHeight, GU_PSM_8888);
