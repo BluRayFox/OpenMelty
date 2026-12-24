@@ -2,6 +2,7 @@
 #include "Core/AudioMixer.h"
 #include "Core/FileSystem.h"
 #include "Core/Logger.h"
+#include "Core/Platform.h"
 
 #include <algorithm>
 #include <atomic>
@@ -10,6 +11,7 @@
 #include <cstdint>
 #include <limits>
 #include <vector>
+#include <utility>
 
 namespace {
     struct Sound {
@@ -34,9 +36,9 @@ namespace {
     class Lock {
     public:
         Lock() {
-            while (AudioLock.test_and_set(std::memory_order acquire)) {}
+            while (AudioLock.test_and_set(std::memory_order_acquire)) {}
         }
-        ~Lock() { AudioLock.clear(std::memory_order release); }
+        ~Lock() { AudioLock.clear(std::memory_order_release); }
     };
 
     std::uint16_t ReadU16(const std::vector<std::uint8_t>& data, std::size_t offset) {
@@ -145,10 +147,11 @@ namespace {
 
 namespace Engine::Audio {
     bool Init() {
-        return true;
+        return Platform::InitAudio();
     }
 
     void Shutdown() {
+        Platform::ShutdownAudio();
         Lock guard;
         for (Sound& sound : Sounds) {
             sound.Playing = false;
