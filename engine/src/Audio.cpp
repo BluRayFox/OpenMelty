@@ -177,12 +177,20 @@ namespace {
 }
 
 namespace Engine::Audio {
+    namespace { bool Initialized = false; }
+
     bool Init() {
-        return Platform::InitAudio();
+        Initialized = Platform::InitAudio();
+        return Initialized;
+    }
+
+    bool IsInitialized() {
+        return Initialized;
     }
 
     void Shutdown() {
         Platform::ShutdownAudio();
+        Initialized = false;
         Lock guard;
         for (Sound& sound : Sounds) {
             sound.Playing = false;
