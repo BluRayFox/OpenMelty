@@ -1,6 +1,8 @@
 #include "Engine.h"
 #include "game.h"
 
+#include <chrono>
+
 int main() {
     Engine::Init();
 
@@ -10,6 +12,9 @@ int main() {
 
     Game::Init();
 
+    using Clock = std::chrono::steady_clock;
+    auto previousFrame = Clock::now();
+
     while (Engine::Running) {
         Engine::Platform::UpdateInput();
 
@@ -17,7 +22,13 @@ int main() {
             break;
         }
 
-        Game::Update();
+        const auto currentFrame = Clock::now();
+        const float dt = std::chrono::duration<float>(
+            currentFrame - previousFrame
+        ).count();
+        previousFrame = currentFrame;
+
+        Game::Update(dt);
         Game::Render();
 
         Engine::Update();
