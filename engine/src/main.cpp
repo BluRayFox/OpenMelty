@@ -10,7 +10,13 @@ int main() {
 
     Game::Init();
 
-    while (Engine::Running && !Engine::Platform::ShouldQuit()) {
+    while (Engine::Running) {
+        Engine::Platform::UpdateInput();
+
+        if (Engine::Platform::ShouldQuit()) {
+            break;
+        }
+
         Game::Update();
         Game::Render();
 
