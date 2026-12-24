@@ -6,6 +6,11 @@
 
 namespace Engine {
 
+    enum class ImageFilter {
+        Nearest,
+        Linear
+    };
+
     // CPU-side decoded image data. GPU resources will be owned by the renderer.
     class Image {
     public:
@@ -35,6 +40,8 @@ namespace Engine {
         const std::vector<std::uint8_t>& GetPixelData() const noexcept {
             return Pixels;
         }
+
+        ImageFilter Filter = ImageFilter::Linear;
 
     private:
         std::uint32_t Width = 0;
