@@ -3,6 +3,7 @@
 */
 
 #include "Core/AudioMixer.h"
+#include "Core/Platform.h"
 
 #include <pspaudio.h>
 #include <pspkernel.h>
