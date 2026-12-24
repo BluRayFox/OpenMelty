@@ -17,7 +17,7 @@ namespace {
     constexpr int AudioFrames = 1024;
     constexpr int AudioPriority = 0x12;
     constexpr int AudioStackSize = 0x4000;
-    constexpr bool TestTone = true;
+    constexpr bool TestTone = false;
 
     volatile bool AudioRunning = false;
     SceUID AudioThread = -1;
