@@ -5,7 +5,6 @@
 #include "Core/Platform.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -31,14 +30,10 @@ namespace {
 
     std::vector<Sound> Sounds;
     float MasterVolume = 1.0f;
-    std::atomic_flag AudioLock = ATOMIC_FLAG_INIT;
-
     class Lock {
     public:
-        Lock() {
-            while (AudioLock.test_and_set(std::memory_order_acquire)) {}
-        }
-        ~Lock() { AudioLock.clear(std::memory_order_release); }
+        Lock() { Engine::Platform::LockAudio(); }
+        ~Lock() { Engine::Platform::UnlockAudio(); }
     };
 
     std::uint16_t ReadU16(const std::vector<std::uint8_t>& data, std::size_t offset) {
